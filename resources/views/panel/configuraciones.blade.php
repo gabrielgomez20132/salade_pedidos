@@ -8,7 +8,13 @@
 .pcard .info{flex:1;min-width:0}
 .pcard .nm{font-weight:600;margin-bottom:4px}
 .pcard form{margin:0}
-.pcard input[type=file]{font-size:12px;padding:3px}
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
+.upbtn{position:relative;display:inline-flex;align-items:center;gap:7px;background:var(--g);color:#fff;border:1.5px solid var(--g);border-radius:10px;padding:8px 14px;font:600 14px 'Inter',sans-serif;cursor:pointer;transition:background .15s}
+.upbtn:hover{background:var(--gd)}
+.upbtn svg{width:18px;height:18px}
+.upbtn.alt{background:#fff;color:var(--gd)}
+.upbtn.alt:hover{background:#eef6f0}
+.upbtn.busy{opacity:.6;pointer-events:none}
 .err{color:#c53030;font-size:12px;margin-top:3px}
 </style>
 <header class="top">
@@ -36,8 +42,11 @@
                         <div class="nm">{{ $p->name }}</div>
                         <form method="post" action="{{ route('settings.photo', $p) }}" enctype="multipart/form-data">
                             @csrf
-                            <input type="file" name="foto" accept="image/*" required>
-                            <button class="btn sm" style="margin-top:4px">{{ $p->photoUrl() ? 'Cambiar foto' : 'Subir foto' }}</button>
+                            <label class="upbtn {{ $p->photoUrl() ? 'alt' : '' }}">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                                <span>{{ $p->photoUrl() ? 'Cambiar foto' : 'Subir foto' }}</span>
+                                <input type="file" name="foto" accept="image/*" class="vh" onchange="this.parentElement.querySelector('span').textContent='Subiendo…'; this.parentElement.classList.add('busy'); this.form.submit()">
+                            </label>
                         </form>
                         @if ($p->hasUploadedPhoto())
                             <form method="post" action="{{ route('settings.photo.delete', $p) }}" onsubmit="return confirm('¿Quitar la foto subida de {{ addslashes($p->name) }}?')">
