@@ -179,4 +179,26 @@ class PedidosTest extends TestCase
             @unlink($dest);
         }
     }
+
+    public function test_telefono_del_local_se_carga_desde_configuraciones(): void
+    {
+        config(['salade.whatsapp' => '']);
+        $order = \App\Models\Order::create([
+            'customer_name' => 'Laura', 'delivery_type' => 'retiro', 'scheduled_time' => '13:00',
+            'delivery_date' => now()->toDateString(), 'source' => 'web',
+        ]);
+        $order->items()->create(['name' => 'Wrap Pollo', 'quantity' => 1, 'unit_price' => 7000]);
+        $gracias = \Illuminate\Support\Facades\URL::signedRoute('gracias', ['order' => $order->id]);
+
+        $this->get($gracias)->assertOk()->assertDontSee('wa.me/');   // sin numero, sin boton
+
+        $panel = $this->withSession(['panel_ok' => true]);
+        $panel->post(route('settings.save'), ['whatsapp' => '383 4 123456'])->assertSessionHasNoErrors();
+        $this->assertSame('5493834123456', \App\Models\Setting::shopWhatsapp());
+        $this->get($gracias)->assertOk()->assertSee('wa.me/5493834123456');
+
+        $panel->post(route('settings.save'), ['whatsapp' => '12'])->assertSessionHasErrors('whatsapp');
+        $this->flushSession();
+        $this->post(route('settings.save'), ['whatsapp' => '1'])->assertRedirect(route('login'));
+    }
 }

@@ -16,6 +16,8 @@
 .upbtn.alt:hover{background:#eef6f0}
 .upbtn.busy{opacity:.6;pointer-events:none}
 .err{color:#c53030;font-size:12px;margin-top:3px}
+.phoneform{display:flex;flex-wrap:wrap;gap:8px;align-items:center;max-width:560px}
+.phoneform input{flex:1;min-width:200px;font-size:16px;padding:10px 12px}
 </style>
 <header class="top">
     <h1>⚙️ Configuraciones</h1>
@@ -25,7 +27,20 @@
 @if (session('ok')) <div class="flash">✅ {{ session('ok') }}</div> @endif
 
 <div class="cwrap">
-    <h2 style="font-size:16px;color:var(--gd);margin:16px 0 4px">📷 Fotos de la carta</h2>
+    <h2 style="font-size:16px;color:var(--gd);margin:16px 0 4px">📞 Teléfono del local</h2>
+    <p class="meta">Es el WhatsApp al que le llega el pedido cuando el cliente toca <strong>"Enviar mi pedido por WhatsApp"</strong>. Escribilo como lo marcás vos (ej. <em>383 4 123456</em>): el código de país se completa solo.</p>
+    <form method="post" action="{{ route('settings.save') }}" class="phoneform">
+        @csrf
+        <input type="tel" inputmode="tel" name="whatsapp" value="{{ old('whatsapp', $whatsapp ? '+'.$whatsapp : '') }}" placeholder="Ej: 383 4 123456" maxlength="40" autocomplete="off">
+        <button class="btn">Guardar</button>
+        @if ($whatsapp)
+            <a class="btn ghost" style="text-decoration:none" href="https://wa.me/{{ $whatsapp }}" target="_blank" rel="noopener">Probar en WhatsApp</a>
+        @endif
+    </form>
+    @error('whatsapp')<div class="err" style="margin-top:6px">{{ $message }}</div>@enderror
+    @unless ($whatsapp)<div class="err" style="margin-top:6px">Todavía no hay un número cargado: el botón de WhatsApp no aparece en la pantalla de "Gracias".</div>@endunless
+
+    <h2 style="font-size:16px;color:var(--gd);margin:28px 0 4px">📷 Fotos de la carta</h2>
     <p class="meta">Subí una foto por plato: se ve en la carta digital. Se recorta sola en cuadrado y se achica, así que podés subir la foto del celular tal cual (JPG, PNG o WEBP, hasta 10 MB). Al subir otra, reemplaza a la anterior.</p>
 
     @foreach ($products as $cat => $list)

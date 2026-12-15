@@ -163,7 +163,7 @@ class MenuController extends Controller
             $text .= "\nAclaración: {$order->notes}";
         }
 
-        $number = config('salade.whatsapp');
+        $number = \App\Models\Setting::shopWhatsapp();
 
         return view('menu.thanks', [
             'order' => $order,

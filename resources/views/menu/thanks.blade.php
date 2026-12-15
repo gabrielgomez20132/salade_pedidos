@@ -17,6 +17,14 @@ main{max-width:560px;margin:0 auto;padding:16px}
 .btn.wa{background:#128c4a}
 .alert{background:#fff1c9;color:#7a5400;border-radius:8px;padding:10px 12px;font-size:14px}
 h2{margin:0 0 6px;font-size:20px}
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
+.drop{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;border:2px dashed #9bb9a5;background:#f4faf6;border-radius:14px;padding:20px 14px;cursor:pointer;color:#174f33;transition:background .15s,border-color .15s}
+.drop:hover{background:#eaf5ee}
+.drop svg{width:34px;height:34px}
+.drop small{color:#5d6b61}
+.drop.has{border-style:solid;border-color:#1f6b43;background:#e3f3e9}
+.drop .fn{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.btn:disabled{opacity:.45;cursor:not-allowed}
 </style>
 </head>
 <body>
@@ -62,14 +70,33 @@ h2{margin:0 0 6px;font-size:20px}
 
         <form method="POST" enctype="multipart/form-data" action="{{ \Illuminate\Support\Facades\URL::signedRoute('gracias.comprobante', ['order' => $order->id]) }}" style="margin-top:10px">
             @csrf
-            <input type="file" name="comprobante" accept="image/*,application/pdf" required style="width:100%;margin-bottom:10px;font-size:15px">
-            <button class="btn" type="submit" style="width:100%;border:0;cursor:pointer">{{ $order->receipt_path ? 'Subir otro comprobante' : 'Subir comprobante' }}</button>
+            <label class="drop" id="drop">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg>
+                <strong class="fn" id="dropTxt">Tocá para elegir la captura</strong>
+                <small id="dropSub">Foto o captura del comprobante · JPG, PNG o PDF · hasta 8 MB</small>
+                <input type="file" name="comprobante" id="rcpFile" accept="image/*,application/pdf" required class="vh">
+            </label>
+            <button class="btn" id="rcpBtn" type="submit" style="width:100%;border:0;cursor:pointer;margin-top:10px" disabled>{{ $order->receipt_path ? 'Subir otro comprobante' : 'Subir comprobante' }}</button>
         </form>
         <p style="margin:10px 0 0;color:#5d6b61;font-size:14px">¡Muchas gracias por elegir Salade Gourmet!</p>
     </div>
 
     <a href="{{ route('menu') }}" style="display:block;text-align:center;color:#174f33;margin:14px 0">Volver a la carta</a>
 </main>
-<script>try { localStorage.removeItem('salade_cart'); } catch (e) {}</script>
+<script>
+try { localStorage.removeItem('salade_cart'); } catch (e) {}
+(function () {
+  const f = document.getElementById('rcpFile'); if (!f) return;
+  const drop = document.getElementById('drop'), btn = document.getElementById('rcpBtn');
+  f.addEventListener('change', () => {
+    const file = f.files[0];
+    drop.classList.toggle('has', !!file);
+    document.getElementById('dropTxt').textContent = file ? '✔ ' + file.name : 'Tocá para elegir la captura';
+    document.getElementById('dropSub').textContent = file ? 'Tocá para elegir otra' : 'Foto o captura del comprobante · JPG, PNG o PDF · hasta 8 MB';
+    btn.disabled = !file;
+  });
+  f.form.addEventListener('submit', () => { btn.disabled = true; btn.textContent = 'Subiendo…'; });
+})();
+</script>
 </body>
 </html>

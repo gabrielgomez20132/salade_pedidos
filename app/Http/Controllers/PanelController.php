@@ -350,8 +350,31 @@ class PanelController extends Controller
     public function settings()
     {
         return view('panel.configuraciones', [
+            'whatsapp' => \App\Models\Setting::shopWhatsapp(),
             'products' => Product::where('category', '!=', 'plan')->orderBy('sort')->get()->groupBy('category'),
         ]);
+    }
+
+    public function saveSettings(Request $request): RedirectResponse
+    {
+        $request->validate(['whatsapp' => ['nullable', 'string', 'max:40']], [
+            'whatsapp.max' => 'El número es demasiado largo.',
+        ]);
+
+        $raw = trim((string) $request->input('whatsapp'));
+        if ($raw === '') {
+            \App\Models\Setting::put('whatsapp', null);   // vuelve al del .env
+
+            return back()->with('ok', 'Se quitó el teléfono cargado en el panel.');
+        }
+
+        $digits = \App\Models\Setting::normalizePhone($raw);
+        if (strlen($digits) < 10 || strlen($digits) > 15) {
+            return back()->withInput()->withErrors(['whatsapp' => 'El número no parece válido. Ej: 383 4 123456 (con el código de área, sin 0 ni 15).']);
+        }
+        \App\Models\Setting::put('whatsapp', $digits);
+
+        return back()->with('ok', 'Teléfono del local guardado: +'.$digits);
     }
 
     public function uploadPhoto(Request $request, Product $product): RedirectResponse

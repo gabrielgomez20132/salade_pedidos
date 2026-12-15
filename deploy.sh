@@ -102,7 +102,7 @@ CLAVE="$(grep -E '^PANEL_PASSWORD=' .env | tail -1 | cut -d= -f2- | sed -e 's/^"
 case "$CLAVE" in
   ""|cambiar_esta_clave|salade2026) die "PANEL_PASSWORD en .env es la de ejemplo o esta vacia. Pone una clave larga propia." ;;
 esac
-grep -qE '^SHOP_WHATSAPP=[0-9]{10,15}$' .env || echo "     AVISO: SHOP_WHATSAPP vacio o invalido: el boton de WhatsApp no aparece (solo digitos, ej. 5493834123456)"
+grep -qE '^SHOP_WHATSAPP=[0-9]{10,15}$' .env || echo "     AVISO: SHOP_WHATSAPP vacio en .env: cargalo desde el panel (Configuraciones > Telefono del local) o aca (solo digitos, ej. 5493834123456)"
 
 # ----------------------------------------------------------------------------- 3
 log "3/7  Contenedores (build + up, sin down -v)"
