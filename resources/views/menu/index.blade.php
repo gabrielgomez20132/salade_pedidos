@@ -120,15 +120,25 @@ dialog[open]{display:flex}
 .field input,.field select,.field textarea{display:block;width:100%;min-width:0;min-height:48px;padding:11px 12px;border:1.5px solid #cdd8c7;border-radius:12px;background:#fff;font-size:16px}
 .field textarea{resize:vertical}
 .field input:focus,.field select:focus,.field textarea:focus{border-color:var(--g);outline:none;box-shadow:0 0 0 3px rgba(31,107,67,.18)}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.two>*{min-width:0}
+/* iPhone: el campo de fecha trae un ancho propio y se montaba sobre el horario */
+.field input[type=date],.field select{-webkit-appearance:none;appearance:none;max-width:100%;min-width:0;text-align:left}
+.field input[type=date]::-webkit-date-and-time-value{text-align:left;min-height:1.3em}
+.field select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23174f33' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:34px}
 @media(max-width:380px){.two{grid-template-columns:1fr}}
 
 /* Mi pedido */
-.line{display:flex;gap:10px;justify-content:space-between;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}
+.line{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:6px 12px;align-items:start;padding:12px 0;border-bottom:1px solid var(--line)}
 .line:last-child{border-bottom:0}
-.line .t{flex:1;min-width:0}
+.line .ph{width:56px;height:56px;border-radius:10px;object-fit:cover;background:var(--leaf);display:grid;place-items:center;font-size:24px}
+.line .t{min-width:0}
 .line .t small{display:block;color:var(--warnt);font-size:13px;margin-top:2px}
-.line .r{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.line .price{font-weight:700;white-space:nowrap}
+.line .ctl{grid-column:2 / 4;display:flex;justify-content:space-between;align-items:center}
+.step.del{display:grid;place-items:center;border-color:#e53935;color:#e53935;padding:0}
+.step.del svg{width:20px;height:20px}
+.step.del:hover{background:#fdecea}
 .total{display:flex;justify-content:space-between;font-size:20px;font-weight:700;margin:10px 0 14px;padding-top:10px;border-top:2px solid var(--line)}
 .alert{border-radius:12px;padding:10px 14px;margin:0 0 14px;font-size:14px;background:var(--warn);color:var(--warnt)}
 .alert.err{background:var(--err);color:var(--errt)}
@@ -361,16 +371,23 @@ function render() {
   $('fabCount').hidden = count() === 0;
   $('cbTotal').textContent = money(total());
   $('cLines').innerHTML = cart.length ? cart.map((l, i) => `
-    <div class="line"><div class="t"><strong>${esc(products[l.pid].name)}</strong>${lineText(l) ? `<small>${esc(lineText(l))}</small>` : ''}</div>
-      <div class="r"><span class="price">${money(products[l.pid].price * l.qty)}</span>
-        <span class="stepper"><button type="button" class="step s" data-dec="${i}" aria-label="Menos">−</button><strong>${l.qty}</strong><button type="button" class="step s" data-inc="${i}" aria-label="Más">+</button></span></div></div>`).join('')
+    <div class="line">
+      ${products[l.pid].image ? `<img class="ph" src="${esc(products[l.pid].image)}" alt="" loading="lazy">` : '<div class="ph" aria-hidden="true">🥗</div>'}
+      <div class="t"><strong>${esc(products[l.pid].name)}</strong>${lineText(l) ? `<small>${esc(lineText(l))}</small>` : ''}</div>
+      <span class="price">${money(products[l.pid].price * l.qty)}</span>
+      <div class="ctl">
+        <span class="stepper"><button type="button" class="step s" data-dec="${i}" aria-label="Menos">−</button><strong>${l.qty}</strong><button type="button" class="step s" data-inc="${i}" aria-label="Más">+</button></span>
+        <button type="button" class="step s del" data-del="${i}" aria-label="Quitar del pedido" title="Quitar del pedido"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg></button>
+      </div>
+    </div>`).join('')
     : '<p>Todavía no elegiste nada.</p>';
   $('cTotal').textContent = money(total());
   validate();
 }
 document.addEventListener('click', e => {
-  const inc = e.target.closest('[data-inc]'), dec = e.target.closest('[data-dec]');
-  if (inc) { const l = cart[+inc.dataset.inc]; l.qty = Math.min(50, l.qty + 1); }
+  const inc = e.target.closest('[data-inc]'), dec = e.target.closest('[data-dec]'), del = e.target.closest('[data-del]');
+  if (del) { const i = +del.dataset.del; const nm = products[cart[i].pid].name; cart.splice(i, 1); toast(nm + ' quitado del pedido'); }
+  else if (inc) { const l = cart[+inc.dataset.inc]; l.qty = Math.min(50, l.qty + 1); }
   else if (dec) { const i = +dec.dataset.dec; cart[i].qty--; if (cart[i].qty < 1) cart.splice(i, 1); }
   else return;
   save(); render();
