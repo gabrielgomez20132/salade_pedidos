@@ -7,7 +7,9 @@
             <input type="date" name="fecha" value="{{ $fecha->toDateString() }}" onchange="this.form.submit()">
             @unless ($fecha->isToday()) <a class="btn ghost sm" href="{{ route('panel') }}" style="text-decoration:none">Hoy</a> @endunless
         </form>
-        <a class="btn ghost sm" href="{{ route('products') }}" style="text-decoration:none;margin-left:8px">Carta y precios</a>
+        <a class="btn ghost sm" href="{{ route('sales') }}" style="text-decoration:none;margin-left:8px">Ventas</a>
+        <a class="btn ghost sm" href="{{ route('products') }}" style="text-decoration:none;margin-left:4px">Carta y precios</a>
+        <a class="btn ghost sm" href="{{ route('settings') }}" style="text-decoration:none;margin-left:4px">Configuraciones</a>
         <span id="clock" style="margin:0 8px"></span>
         <form method="post" action="{{ route('logout') }}" style="display:inline">@csrf
             <button class="btn ghost sm">Salir</button>

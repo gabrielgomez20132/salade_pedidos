@@ -12,8 +12,8 @@ return [
     'address' => env('SALADE_ADDRESS', 'Pasaje Cesar Carrizo 334'),
 
     // Atención: lunes a viernes, dos turnos (paso de 30 minutos)
-    // Anticipación mínima (minutos) para pedidos del mismo día
-    'lead_minutes' => (int) env('SALADE_LEAD_MINUTES', 30),
+    // Anticipación mínima (minutos) para pedidos del mismo día (0 = solo se bloquea lo que ya pasó)
+    'lead_minutes' => 0,
 
     'windows' => [['11:00', '14:30'], ['19:00', '22:00']],
 ];

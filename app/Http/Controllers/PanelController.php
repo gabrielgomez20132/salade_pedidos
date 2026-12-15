@@ -346,6 +346,116 @@ class PanelController extends Controller
         return back()->with('ok', 'Precios guardados (los pedidos ya cargados conservan su precio).');
     }
 
+    /** Configuraciones: fotos de la carta. */
+    public function settings()
+    {
+        return view('panel.configuraciones', [
+            'products' => Product::where('category', '!=', 'plan')->orderBy('sort')->get()->groupBy('category'),
+        ]);
+    }
+
+    public function uploadPhoto(Request $request, Product $product): RedirectResponse
+    {
+        $request->validate([
+            'foto' => ['required', 'file', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
+        ], [
+            'foto.required' => 'Elegí una foto.',
+            'foto.mimes' => 'La foto tiene que ser JPG, PNG o WEBP.',
+            'foto.max' => 'La foto es muy pesada (máximo 10 MB).',
+            'foto.uploaded' => 'No se pudo subir la foto (¿muy pesada?).',
+        ]);
+
+        $dir = public_path('uploads/carta');
+        \Illuminate\Support\Facades\File::ensureDirectoryExists($dir, 0775);
+        $dest = $dir.'/'.$product->photoFile();
+        $file = $request->file('foto');
+
+        if (! \App\Services\PhotoResizer::squareJpeg($file->getRealPath(), $dest)) {
+            // sin GD no se puede achicar: se guarda tal cual (solo JPG)
+            if (strtolower($file->getClientOriginalExtension()) !== 'jpg' && strtolower($file->getClientOriginalExtension()) !== 'jpeg') {
+                return back()->withErrors(['foto_'.$product->id => 'El servidor no puede convertir esta foto: subila en JPG.']);
+            }
+            $file->move($dir, $product->photoFile());
+        }
+
+        return back()->with('ok', 'Foto de "'.$product->name.'" actualizada.');
+    }
+
+    public function deletePhoto(Product $product): RedirectResponse
+    {
+        $path = public_path('uploads/carta/'.$product->photoFile());
+        if (is_file($path)) {
+            unlink($path);
+        }
+
+        return back()->with('ok', 'Se quitó la foto subida de "'.$product->name.'".');
+    }
+
+    /** Ventas acumuladas: lo ENTREGADO en un rango de fechas (por defecto, el mes en curso). */
+    public function sales(Request $request)
+    {
+        $parse = function (?string $v, Carbon $default): Carbon {
+            try {
+                return $v ? Carbon::parse($v)->startOfDay() : $default;
+            } catch (\Throwable) {
+                return $default;
+            }
+        };
+        $desde = $parse($request->query('desde'), today()->startOfMonth());
+        $hasta = $parse($request->query('hasta'), today());
+        if ($hasta->lt($desde)) {
+            [$desde, $hasta] = [$hasta, $desde];
+        }
+
+        $all = Order::with('items')
+            ->whereBetween('delivery_date', [$desde->toDateString(), $hasta->toDateString()])
+            ->orderBy('delivery_date')->get();
+
+        $sold = $all->where('status', 'entregado');
+        $open = $all->whereNotIn('status', ['entregado', 'cancelado']);
+
+        $totals = [
+            'orders' => $sold->count(),
+            'total' => $sold->sum(fn ($o) => $o->total()),
+            'paid' => $sold->where('paid', true)->sum(fn ($o) => $o->total()),
+            'open_orders' => $open->count(),
+            'open_total' => $open->sum(fn ($o) => $o->total()),
+            'cancelled' => $all->where('status', 'cancelado')->count(),
+            'retiro' => $sold->where('delivery_type', 'retiro')->count(),
+            'envio' => $sold->where('delivery_type', 'envio')->count(),
+            'web' => $sold->where('source', 'web')->count(),
+        ];
+        $totals['pending'] = $totals['total'] - $totals['paid'];
+        $totals['avg'] = $totals['orders'] ? (int) round($totals['total'] / $totals['orders']) : 0;
+
+        // por dia, con el acumulado corrido
+        $running = 0;
+        $days = $sold->groupBy(fn ($o) => $o->delivery_date->toDateString())->map(function ($g, $date) use (&$running) {
+            $total = $g->sum(fn ($o) => $o->total());
+            $running += $total;
+
+            return [
+                'date' => Carbon::parse($date),
+                'orders' => $g->count(),
+                'total' => $total,
+                'paid' => $g->where('paid', true)->sum(fn ($o) => $o->total()),
+                'running' => $running,
+            ];
+        })->values();
+
+        // por producto (lo que mas se vendio)
+        $products = [];
+        foreach ($sold->flatMap->items as $i) {
+            $key = mb_strtolower(trim($i->name));
+            $products[$key]['name'] ??= $i->name;
+            $products[$key]['qty'] = ($products[$key]['qty'] ?? 0) + $i->quantity;
+            $products[$key]['total'] = ($products[$key]['total'] ?? 0) + $i->quantity * $i->unit_price;
+        }
+        uasort($products, fn ($a, $b) => [$b['qty'], $b['total']] <=> [$a['qty'], $a['total']]);
+
+        return view('panel.ventas', compact('desde', 'hasta', 'totals', 'days', 'products'));
+    }
+
     /** Muestra el comprobante que subió el cliente (solo con sesión del panel). */
     public function receipt(Order $order)
     {

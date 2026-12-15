@@ -5,7 +5,9 @@ FROM php:8.3-fpm-bookworm
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
         git unzip curl libonig-dev libxml2-dev libzip-dev libicu-dev mariadb-client \
-    && docker-php-ext-install -j"$(nproc)" pdo_mysql mbstring bcmath zip intl opcache \
+        libpng-dev libjpeg62-turbo-dev libfreetype6-dev libwebp-dev \
+    && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
+    && docker-php-ext-install -j"$(nproc)" pdo_mysql mbstring bcmath zip intl opcache gd exif \
     && rm -rf /var/lib/apt/lists/*
 
 # PHP de produccion + OPcache (codigo compilado en memoria; detecta archivos nuevos del deploy)

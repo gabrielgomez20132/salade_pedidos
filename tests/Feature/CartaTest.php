@@ -137,7 +137,7 @@ class CartaTest extends TestCase
         $this->withSession(['panel_ok' => true])->get(route('orders.receipt', $order))->assertOk();
     }
 
-    public function test_horario_pasado_o_sin_anticipacion_se_rechaza_el_mismo_dia(): void
+    public function test_horario_pasado_se_rechaza_el_mismo_dia(): void
     {
         Carbon::setTestNow(Carbon::parse('next wednesday 12:20'));
         $cart = [['pid' => $this->id('Ensalada Ibérica'), 'qty' => 1]];
@@ -146,8 +146,6 @@ class CartaTest extends TestCase
         $this->post('/pedido', $this->payload($cart, ['delivery_date' => $hoy, 'scheduled_time' => '11:30']))
             ->assertSessionHasErrors('scheduled_time');   // ya pasó
         $this->post('/pedido', $this->payload($cart, ['delivery_date' => $hoy, 'scheduled_time' => '12:30']))
-            ->assertSessionHasErrors('scheduled_time');   // menos de 30 min
-        $this->post('/pedido', $this->payload($cart, ['delivery_date' => $hoy, 'scheduled_time' => '13:30']))
             ->assertSessionHasNoErrors();
 
         Carbon::setTestNow();

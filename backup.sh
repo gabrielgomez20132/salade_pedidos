@@ -36,9 +36,9 @@ chmod 600 "backups/base_${FECHA}.sql.gz"
 echo "    -> backups/base_${FECHA}.sql.gz ($(du -h "backups/base_${FECHA}.sql.gz" | cut -f1))"
 
 if [[ "${1:-}" != "--solo-base" ]]; then
-  tar -czf "backups/archivos_${FECHA}.tar.gz" storage/app/private public/img/carta .env 2>/dev/null || true
+  tar -czf "backups/archivos_${FECHA}.tar.gz" storage/app/private public/img/carta public/uploads .env 2>/dev/null || true
   chmod 600 "backups/archivos_${FECHA}.tar.gz"
-  echo "    -> backups/archivos_${FECHA}.tar.gz (comprobantes, fotos de la carta y .env)"
+  echo "    -> backups/archivos_${FECHA}.tar.gz (comprobantes, fotos y .env)"
 fi
 
 find backups -name 'base_*.sql.gz' -mtime +"$DIAS" -delete

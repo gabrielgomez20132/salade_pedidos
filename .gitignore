@@ -29,3 +29,6 @@ Thumbs.db
 /_base
 /instalar.bat
 /setup-env.php
+
+# fotos subidas desde el panel (Configuraciones): viven en el servidor, no en git
+/public/uploads

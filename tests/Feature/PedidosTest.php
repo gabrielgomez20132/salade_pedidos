@@ -131,4 +131,52 @@ class PedidosTest extends TestCase
 
         $this->get('/panel')->assertOk()->assertSee('Ensalada Queen')->assertSee('0/3');
     }
+
+    public function test_ventas_suma_solo_lo_entregado(): void
+    {
+        $mk = function (string $status, bool $paid, int $price) {
+            $o = \App\Models\Order::create([
+                'customer_name' => 'X', 'delivery_type' => 'retiro', 'scheduled_time' => '13:00',
+                'delivery_date' => now()->toDateString(), 'status' => $status, 'paid' => $paid,
+            ]);
+            $o->items()->create(['name' => 'Ensalada Ibérica', 'quantity' => 2, 'unit_price' => $price]);
+        };
+        $mk('entregado', true, 1000);   // 2.000 cobrado
+        $mk('entregado', false, 500);   // 1.000 por cobrar
+        $mk('nuevo', false, 9999);      // todavia no salio: no suma
+        $mk('cancelado', false, 9999);  // cancelado: no suma
+
+        $this->get(route('sales'))->assertRedirect(route('login'));
+
+        $r = $this->withSession(['panel_ok' => true])->get(route('sales'));
+        $r->assertOk()->assertSee('$ 3.000')->assertSee('$ 2.000')->assertDontSee('19.998');
+    }
+
+    public function test_fotos_se_gestionan_desde_configuraciones(): void
+    {
+        $p = \App\Models\Product::where('name', 'Ensalada Ibérica')->firstOrFail();
+        $dest = public_path('uploads/carta/'.$p->photoFile());
+        @unlink($dest);
+
+        $this->get(route('settings'))->assertRedirect(route('login'));
+        $this->withSession(['panel_ok' => true])->get(route('settings'))->assertOk()->assertSee('Ensalada Ibérica');
+
+        try {
+            $foto = \Illuminate\Http\UploadedFile::fake()->image('plato.jpg', 1600, 1200);
+            $this->withSession(['panel_ok' => true])->post(route('settings.photo', $p), ['foto' => $foto])->assertSessionHasNoErrors();
+            $this->assertFileExists($dest);
+            [$w, $h] = getimagesize($dest);
+            $this->assertSame([800, 800], [$w, $h]);
+            $this->assertStringContainsString('uploads/carta/', (string) $p->fresh()->photoUrl());
+
+            $this->withSession(['panel_ok' => true])->delete(route('settings.photo.delete', $p))->assertSessionHasNoErrors();
+            $this->assertFileDoesNotExist($dest);
+
+            $this->withSession(['panel_ok' => true])->post(route('settings.photo', $p), [
+                'foto' => \Illuminate\Http\UploadedFile::fake()->create('x.pdf', 10, 'application/pdf'),
+            ])->assertSessionHasErrors('foto');
+        } finally {
+            @unlink($dest);
+        }
+    }
 }

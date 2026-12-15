@@ -166,7 +166,8 @@ artisan config:cache
 artisan route:cache
 artisan view:cache
 artisan event:cache
-chown -R www-data:www-data storage bootstrap/cache 2>/dev/null || true
+mkdir -p public/uploads/carta
+chown -R www-data:www-data storage bootstrap/cache public/uploads 2>/dev/null || true
 artisan up
 trap - EXIT
 

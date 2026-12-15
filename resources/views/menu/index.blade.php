@@ -61,6 +61,13 @@ h2.cat{margin:30px 0 4px;font:700 28px/1.1 'Barlow Condensed',sans-serif;letter-
 .step.s{width:36px;height:36px;font-size:20px;border-radius:9px}
 
 /* Barra del pedido */
+.cartfab{position:fixed;top:10px;right:12px;z-index:40;width:48px;height:48px;border-radius:50%;border:0;background:#fff;color:var(--gd);box-shadow:0 4px 14px rgba(0,0,0,.28);display:grid;place-items:center;cursor:pointer;padding:0}
+.cartfab svg{width:26px;height:26px}
+.cartfab .dot{position:absolute;top:-5px;right:-5px;min-width:22px;height:22px;padding:0 6px;box-sizing:border-box;border-radius:99px;background:#e53935;color:#fff;font:700 12px/22px system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px #fff}
+.cartfab .dot[hidden]{display:none}
+.cartfab.bump{animation:fabbump .5s}
+@keyframes fabbump{0%{transform:scale(1)}30%{transform:scale(1.3)}60%{transform:scale(.92)}100%{transform:scale(1)}}
+nav.cats .in{padding-right:70px}
 .cartbar{position:fixed;left:0;right:0;bottom:0;z-index:30;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 40%)}
 .cartbar .btn{display:flex;justify-content:space-between;align-items:center;width:100%;max-width:560px;margin:0 auto;min-height:54px;box-shadow:0 6px 18px rgba(23,79,51,.35)}
 .badge{background:#fff;color:var(--gd);border-radius:99px;min-width:26px;padding:1px 8px;font-size:14px;text-align:center;margin-right:10px}
@@ -70,6 +77,13 @@ dialog{border:0;padding:0;background:var(--paper);color:var(--tx);width:100%;max
 dialog::backdrop{background:rgba(15,30,20,.55)}
 dialog[open]{display:flex}
 @media(min-width:640px){dialog{margin:auto;border-radius:22px;max-height:88dvh}}
+/* El pedido se despliega como panel lateral desde la derecha */
+#dlgCart{margin:0 0 0 auto;width:min(460px,100vw);max-width:none;height:100dvh;max-height:100dvh;border-radius:20px 0 0 20px;box-shadow:-8px 0 30px rgba(0,0,0,.25)}
+#dlgCart[open]{animation:drawerIn .28s ease-out}
+#dlgCart[open]::backdrop{animation:fadeIn .28s ease-out}
+@keyframes drawerIn{from{transform:translateX(100%)}to{transform:none}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@media(max-width:480px){#dlgCart{border-radius:0}}
 .sheet{display:flex;flex-direction:column;width:100%;min-height:0;max-height:inherit}
 .sh-head{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;padding:16px 16px 10px;border-bottom:1px solid var(--line)}
 .sh-head h3{margin:0;font-size:20px;line-height:1.2}
@@ -153,6 +167,11 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:26px 16px 10px;
     Los pedidos se confirman por WhatsApp.<br>
     Transferencias: alias <strong>{{ $shop['alias'] }}</strong> · Titular {{ $shop['titular'] }}
 </footer>
+
+<button class="cartfab" id="cartFab" type="button" aria-label="Ver mi pedido">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.6"/><circle cx="18" cy="20" r="1.6"/><path d="M2 3h3l2.6 12.4a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/></svg>
+    <span class="dot" id="fabCount" hidden>0</span>
+</button>
 
 <div class="cartbar" id="cartbar" hidden>
     <button class="btn" id="openCart" type="button"><span><span class="badge" id="cbCount">0</span>Ver mi pedido</span><span id="cbTotal"></span></button>
@@ -322,6 +341,7 @@ $('pAdd').onclick = () => {
   const removed = [...document.querySelectorAll('#pIng input[data-ing]')].filter(i => !i.checked).map(i => p.ingredients[i.dataset.ing]);
   cart.push({ pid: p.id, qty, choices, removed, note: $('pNote').value.trim() });
   save(); render(); $('dlgProduct').close();
+  bumpFab();
   toast(qty + '× ' + p.name + ' agregado');
 };
 
@@ -337,6 +357,8 @@ const count = () => cart.reduce((s, l) => s + l.qty, 0);
 function render() {
   $('cartbar').hidden = cart.length === 0;
   $('cbCount').textContent = count();
+  $('fabCount').textContent = count();
+  $('fabCount').hidden = count() === 0;
   $('cbTotal').textContent = money(total());
   $('cLines').innerHTML = cart.length ? cart.map((l, i) => `
     <div class="line"><div class="t"><strong>${esc(products[l.pid].name)}</strong>${lineText(l) ? `<small>${esc(lineText(l))}</small>` : ''}</div>
@@ -354,6 +376,8 @@ document.addEventListener('click', e => {
   save(); render();
   if (!cart.length) $('dlgCart').close();
 });
+function bumpFab() { const f = $('cartFab'); f.classList.remove('bump'); void f.offsetWidth; f.classList.add('bump'); }
+$('cartFab').onclick = () => { if (!cart.length) { toast('Todavía no agregaste nada'); return; } render(); $('dlgCart').showModal(); };
 $('openCart').onclick = () => { render(); $('dlgCart').showModal(); };
 
 // ---------- Datos del pedido ----------
@@ -384,10 +408,8 @@ function validate() {
     if (!o.disabled && !firstOk) firstOk = o;
   });
   if (sel.selectedOptions[0] && sel.selectedOptions[0].disabled && firstOk) sel.value = firstOk.value;
-  let info = '';
   if (isToday && !firstOk) msgs.push('Por hoy ya no tomamos pedidos: elegí otro día.');
-  else if (isToday && firstOk && sel.options[0].disabled) info = ('Para hoy hacemos pedidos con al menos ' + LEAD + ' minutos de anticipación: desde las ' + firstOk.value + ' hs.');
-  const w = $('cWarn'), all = msgs.concat(info ? [info] : []); w.hidden = !all.length; w.innerHTML = all.map(esc).join('<br>');
+  const w = $('cWarn'); w.hidden = !msgs.length; w.innerHTML = msgs.map(esc).join('<br>');
   $('submitBtn').disabled = !cart.length || msgs.length > 0;
   $('submitBtn').textContent = cart.length ? 'Confirmar pedido · ' + money(total()) : 'Confirmar pedido';
 }

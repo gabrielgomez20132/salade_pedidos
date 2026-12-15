@@ -76,13 +76,9 @@ class MenuController extends Controller
         if (! in_array($data['scheduled_time'], $this->timeSlots(), true)) {
             $this->fail('scheduled_time', 'Elegí un horario dentro de nuestra atención.');
         }
-        $lead = (int) config('salade.lead_minutes');
         $when = Carbon::parse($date->toDateString().' '.$data['scheduled_time']);
-        if ($when->lt(now())) {
+        if ($when->lt(now()->addMinutes((int) config('salade.lead_minutes')))) {
             $this->fail('scheduled_time', 'Ese horario ya pasó. Elegí uno más tarde o cambiá el día.');
-        }
-        if ($when->lt(now()->addMinutes($lead))) {
-            $this->fail('scheduled_time', "Necesitamos al menos {$lead} minutos de anticipación. Elegí un horario más tarde o cambiá el día.");
         }
 
         // El servidor recalcula todo: precios y opciones nunca se toman del navegador
@@ -201,12 +197,10 @@ class MenuController extends Controller
             ->with('receipt_ok', true);
     }
 
-    /** Foto del plato: public/img/carta/<nombre-en-minusculas>.jpg (ej. caliente-capresse.jpg) */
+    /** Foto del plato (subida desde el panel o incluida en el codigo). */
     private function imageFor(Product $p): ?string
     {
-        $file = 'img/carta/'.Str::slug($p->name).'.jpg';
-
-        return file_exists(public_path($file)) ? asset($file) : null;
+        return $p->photoUrl();
     }
 
     /** Horarios válidos (cada 30 min dentro de los turnos de atención). */
