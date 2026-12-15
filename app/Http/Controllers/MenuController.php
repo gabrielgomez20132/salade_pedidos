@@ -1,0 +1,229 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Order;
+use App\Models\Product;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+
+/** Carta digital pública: el cliente arma el pedido y llega al panel. */
+class MenuController extends Controller
+{
+    public function index()
+    {
+        $products = Product::where('active', true)->where('price', '>', 0)
+            ->where('category', '!=', 'plan')->orderBy('sort')->get();
+
+        $categories = [];
+        foreach (Product::CATEGORIES as $key => $label) {
+            $list = $products->where('category', $key)->values();
+            if ($list->isEmpty()) {
+                continue;
+            }
+            $categories[] = [
+                'key' => $key,
+                'label' => $label,
+                'products' => $list->map(fn ($p) => [
+                    'id' => $p->id,
+                    'name' => $p->name,
+                    'price' => $p->price,
+                    'desc' => $p->description,
+                    'ingredients' => $p->ingredients ?? [],
+                    'choices' => $p->choices ?? [],
+                    'tarta' => $p->category === 'tarta',
+                    'image' => $this->imageFor($p),
+                ])->all(),
+            ];
+        }
+
+        return view('menu.index', [
+            'categories' => $categories,
+            'times' => $this->timeSlots(),
+            'shop' => config('salade'),
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'customer_name' => 'required|string|max:120',
+            'phone' => 'required|string|max:40',
+            'delivery_type' => ['required', Rule::in(['retiro', 'envio'])],
+            'address' => 'required_if:delivery_type,envio|nullable|string|max:500',
+            'delivery_date' => 'required|date|after_or_equal:today',
+            'scheduled_time' => ['required', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
+            'notes' => 'nullable|string|max:500',
+            'cart' => 'required|string|max:30000',
+        ]);
+
+        $cart = json_decode($data['cart'], true);
+        if (! is_array($cart) || ! $cart || count($cart) > 40) {
+            $this->fail('cart', 'Tu pedido está vacío.');
+        }
+
+        $date = Carbon::parse($data['delivery_date'])->startOfDay();
+        if ($date->isWeekend()) {
+            $this->fail('delivery_date', 'Atendemos de lunes a viernes.');
+        }
+        if (! in_array($data['scheduled_time'], $this->timeSlots(), true)) {
+            $this->fail('scheduled_time', 'Elegí un horario dentro de nuestra atención.');
+        }
+        $lead = (int) config('salade.lead_minutes');
+        $when = Carbon::parse($date->toDateString().' '.$data['scheduled_time']);
+        if ($when->lt(now())) {
+            $this->fail('scheduled_time', 'Ese horario ya pasó. Elegí uno más tarde o cambiá el día.');
+        }
+        if ($when->lt(now()->addMinutes($lead))) {
+            $this->fail('scheduled_time', "Necesitamos al menos {$lead} minutos de anticipación. Elegí un horario más tarde o cambiá el día.");
+        }
+
+        // El servidor recalcula todo: precios y opciones nunca se toman del navegador
+        $products = Product::where('active', true)->where('price', '>', 0)
+            ->where('category', '!=', 'plan')->get()->keyBy('id');
+        $lines = [];
+        $hasTarta = false;
+
+        foreach ($cart as $line) {
+            $p = $products[(int) ($line['pid'] ?? 0)] ?? null;
+            if (! $p) {
+                $this->fail('cart', 'Hay un producto que ya no está disponible. Revisá tu pedido.');
+            }
+            $hasTarta = $hasTarta || $p->category === 'tarta';
+            $qty = max(1, min(50, (int) ($line['qty'] ?? 1)));
+
+            $parts = [];
+            foreach ($p->choices ?? [] as $group) {
+                $sel = $line['choices'][$group['label']] ?? $group['options'][0];
+                if (! in_array($sel, $group['options'], true)) {
+                    $this->fail('cart', 'Una opción de '.$p->name.' no es válida.');
+                }
+                $parts[] = $sel;
+            }
+            foreach (array_values(array_unique((array) ($line['removed'] ?? []))) as $r) {
+                if (! in_array($r, $p->ingredients ?? [], true)) {
+                    $this->fail('cart', 'Un ingrediente de '.$p->name.' no es válido.');
+                }
+                $parts[] = 'sin '.mb_strtolower($r);
+            }
+            $note = trim((string) ($line['note'] ?? ''));
+            if ($note !== '') {
+                $parts[] = mb_substr($note, 0, 80);
+            }
+
+            $lines[] = [
+                'product_id' => $p->id,
+                'name' => $p->name,
+                'unit_price' => $p->price,
+                'quantity' => $qty,
+                'notes' => $parts ? mb_substr(implode(' · ', $parts), 0, 255) : null,
+            ];
+        }
+
+        if ($hasTarta && ! in_array($date->dayOfWeek, [Carbon::TUESDAY, Carbon::THURSDAY], true)) {
+            $this->fail('cart', 'Las tartas se hacen solo martes y jueves. Cambiá el día o quitalas del pedido.');
+        }
+
+        $order = DB::transaction(function () use ($data, $date, $lines) {
+            $order = Order::create([
+                'customer_name' => $data['customer_name'],
+                'phone' => $data['phone'],
+                'delivery_type' => $data['delivery_type'],
+                'address' => $data['delivery_type'] === 'envio' ? $data['address'] : null,
+                'scheduled_time' => $data['scheduled_time'],
+                'delivery_date' => $date->toDateString(),
+                'notes' => $data['notes'] ?? null,
+                'source' => 'web',
+                'status' => 'nuevo',
+            ]);
+            $order->items()->createMany($lines);
+
+            return $order;
+        });
+
+        return redirect(URL::signedRoute('gracias', ['order' => $order->id]));
+    }
+
+    public function thanks(Order $order)
+    {
+        $order->load('items');
+
+        $text = "¡Hola Salade Gourmet! Quiero confirmar mi pedido #{$order->id}:\n";
+        foreach ($order->items as $i) {
+            $text .= "• {$i->quantity}x {$i->name}".($i->notes ? " ({$i->notes})" : '')."\n";
+        }
+        $text .= 'Total: $ '.number_format($order->total(), 0, ',', '.')."\n"
+            .($order->delivery_type === 'envio' ? "Envío a: {$order->address}" : 'Retiro por el local')."\n"
+            .'Día y hora: '.$order->delivery_date->format('d/m').' '.$order->scheduled_time." hs\n"
+            ."A nombre de: {$order->customer_name}";
+        if ($order->notes) {
+            $text .= "\nAclaración: {$order->notes}";
+        }
+
+        $number = config('salade.whatsapp');
+
+        return view('menu.thanks', [
+            'order' => $order,
+            'waUrl' => $number ? 'https://wa.me/'.$number.'?text='.rawurlencode($text) : null,
+            'shop' => config('salade'),
+        ]);
+    }
+
+    /** El cliente sube la captura de su transferencia (queda privada, solo la ve el panel). */
+    public function receipt(Request $request, Order $order): RedirectResponse
+    {
+        $request->validate([
+            'comprobante' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:8192'],
+        ], [
+            'comprobante.required' => 'Elegí la captura o foto del comprobante.',
+            'comprobante.mimes' => 'El comprobante tiene que ser una imagen (JPG, PNG, WEBP) o un PDF.',
+            'comprobante.max' => 'El archivo es muy pesado (máximo 8 MB).',
+            'comprobante.uploaded' => 'No se pudo subir el archivo (¿muy pesado?). Probá con una captura de pantalla.',
+        ]);
+
+        if ($order->receipt_path) {
+            Storage::disk('local')->delete($order->receipt_path);
+        }
+
+        $order->update([
+            'receipt_path' => $request->file('comprobante')->store('comprobantes', 'local'),
+            'receipt_at' => now(),
+        ]);
+
+        return redirect(URL::signedRoute('gracias', ['order' => $order->id]))
+            ->with('receipt_ok', true);
+    }
+
+    /** Foto del plato: public/img/carta/<nombre-en-minusculas>.jpg (ej. caliente-capresse.jpg) */
+    private function imageFor(Product $p): ?string
+    {
+        $file = 'img/carta/'.Str::slug($p->name).'.jpg';
+
+        return file_exists(public_path($file)) ? asset($file) : null;
+    }
+
+    /** Horarios válidos (cada 30 min dentro de los turnos de atención). */
+    private function timeSlots(): array
+    {
+        $slots = [];
+        foreach (config('salade.windows') as [$from, $to]) {
+            for ($t = Carbon::createFromFormat('H:i', $from); $t->format('H:i') <= $to; $t->addMinutes(30)) {
+                $slots[] = $t->format('H:i');
+            }
+        }
+
+        return $slots;
+    }
+
+    private function fail(string $field, string $message): never
+    {
+        throw ValidationException::withMessages([$field => $message]);
+    }
+}

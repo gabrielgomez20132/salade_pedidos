@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pedido recibido · Salade Gourmet</title>
+<style>
+body{margin:0;font:16px/1.45 system-ui,Segoe UI,Roboto,sans-serif;background:#f4f6ef;color:#1d2b22}
+header{background:#1f6b43;color:#fff;text-align:center;padding:20px 16px}
+header h1{margin:0;font-size:26px;text-transform:uppercase;letter-spacing:.03em}
+main{max-width:560px;margin:0 auto;padding:16px}
+.card{background:#fff;border:1px solid #dce4d6;border-radius:14px;padding:16px;margin:14px 0}
+.line{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px dashed #dce4d6}
+.line small{display:block;color:#7a5400}
+.total{display:flex;justify-content:space-between;font-size:19px;font-weight:700;margin-top:10px}
+.btn{display:block;text-align:center;background:#1f6b43;color:#fff;border-radius:10px;padding:14px;font-weight:700;font-size:17px;text-decoration:none}
+.btn.wa{background:#128c4a}
+.alert{background:#fff1c9;color:#7a5400;border-radius:8px;padding:10px 12px;font-size:14px}
+h2{margin:0 0 6px;font-size:20px}
+</style>
+</head>
+<body>
+<header><h1>Salade Gourmet</h1></header>
+<main>
+    <div class="card">
+        <h2>¡Gracias, {{ $order->customer_name }}! Recibimos tu pedido #{{ $order->id }}</h2>
+        <p style="margin:4px 0 0">
+            {{ $order->delivery_type === 'envio' ? 'Envío a '.$order->address : 'Retiro por el local ('.$shop['address'].')' }}
+            · {{ $order->delivery_date->translatedFormat('l d/m') }} a las {{ $order->scheduled_time }} hs
+        </p>
+    </div>
+
+    <div class="card">
+        @foreach ($order->items as $i)
+            <div class="line"><div>{{ $i->quantity }}× {{ $i->name }}@if ($i->notes)<small>{{ $i->notes }}</small>@endif</div><div>$ {{ number_format($i->quantity * $i->unit_price, 0, ',', '.') }}</div></div>
+        @endforeach
+        <div class="total"><span>Total</span><span>$ {{ number_format($order->total(), 0, ',', '.') }}</span></div>
+        @if ($order->delivery_type === 'envio')<p style="font-size:13px;color:#5d6b61;margin:8px 0 0">El costo mínimo de envío se suma al total.</p>@endif
+    </div>
+
+    <div class="card">
+        <h2>Último paso</h2>
+        <p style="margin:0 0 12px">Enviános el resumen por WhatsApp para dejar el pedido confirmado.</p>
+        @if ($waUrl)
+            <a class="btn wa" href="{{ $waUrl }}" target="_blank" rel="noopener">Enviar mi pedido por WhatsApp</a>
+        @else
+            <div class="alert">Tu pedido ya quedó registrado. (El comercio todavía no configuró su número de WhatsApp.)</div>
+        @endif
+    </div>
+
+    <div class="card">
+        <h2>Pago por transferencia</h2>
+        <p style="margin:0">Alias: <strong>{{ $shop['alias'] }}</strong><br>Titular: {{ $shop['titular'] }}</p>
+        <p style="margin:10px 0 12px;color:#5d6b61;font-size:14px">Después de transferir, subí acá la captura del comprobante.</p>
+
+        @if (session('receipt_ok') || $order->receipt_path)
+            <div class="alert" style="background:#dff3e6;color:#174f33">✔ Recibimos tu comprobante. Lo vamos a verificar. Si te equivocaste de archivo, podés subir otro.</div>
+        @endif
+        @if ($errors->any())
+            <div class="alert" style="background:#fde2e0;color:#8a1f17;margin-bottom:10px">{{ $errors->first() }}</div>
+        @endif
+
+        <form method="POST" enctype="multipart/form-data" action="{{ \Illuminate\Support\Facades\URL::signedRoute('gracias.comprobante', ['order' => $order->id]) }}" style="margin-top:10px">
+            @csrf
+            <input type="file" name="comprobante" accept="image/*,application/pdf" required style="width:100%;margin-bottom:10px;font-size:15px">
+            <button class="btn" type="submit" style="width:100%;border:0;cursor:pointer">{{ $order->receipt_path ? 'Subir otro comprobante' : 'Subir comprobante' }}</button>
+        </form>
+        <p style="margin:10px 0 0;color:#5d6b61;font-size:14px">¡Muchas gracias por elegir Salade Gourmet!</p>
+    </div>
+
+    <a href="{{ route('menu') }}" style="display:block;text-align:center;color:#174f33;margin:14px 0">Volver a la carta</a>
+</main>
+<script>try { localStorage.removeItem('salade_cart'); } catch (e) {}</script>
+</body>
+</html>

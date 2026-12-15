@@ -1,0 +1,34 @@
+<?php
+
+use App\Http\Controllers\MenuController;
+use App\Http\Controllers\PanelController;
+use App\Http\Middleware\PanelAuth;
+use Illuminate\Support\Facades\Route;
+
+// ---- Carta digital pública (clientes) ----
+Route::get('/', [MenuController::class, 'index'])->name('menu');
+Route::post('/pedido', [MenuController::class, 'store'])->middleware('throttle:10,1')->name('menu.store');
+Route::get('/gracias/{order}', [MenuController::class, 'thanks'])->middleware('signed')->name('gracias');
+Route::post('/gracias/{order}/comprobante', [MenuController::class, 'receipt'])->middleware(['signed', 'throttle:10,1'])->name('gracias.comprobante');
+
+// ---- Panel del personal ----
+Route::get('/login', [PanelController::class, 'loginForm'])->name('login');
+Route::post('/login', [PanelController::class, 'login'])->middleware('throttle:5,1');
+Route::post('/logout', [PanelController::class, 'logout'])->name('logout');
+
+Route::middleware(PanelAuth::class)->group(function () {
+    Route::get('/panel', [PanelController::class, 'index'])->name('panel');
+    Route::get('/panel/tablero', [PanelController::class, 'board'])->name('panel.board');
+    Route::get('/panel/estado', [PanelController::class, 'estado'])->name('panel.estado');
+
+    Route::post('/pedidos', [PanelController::class, 'store'])->name('orders.store');
+    Route::put('/pedidos/{order}', [PanelController::class, 'update'])->name('orders.update');
+    Route::post('/pedidos/{order}/estado', [PanelController::class, 'status'])->name('orders.status');
+    Route::post('/pedidos/{order}/items', [PanelController::class, 'addItems'])->name('orders.items');
+    Route::post('/pedidos/{order}/producto', [PanelController::class, 'addProduct'])->name('orders.product');
+    Route::get('/carta', [PanelController::class, 'products'])->name('products');
+    Route::post('/carta', [PanelController::class, 'savePrices'])->name('products.save');
+    Route::get('/pedidos/{order}/comprobante', [PanelController::class, 'receipt'])->name('orders.receipt');
+    Route::post('/items/{item}/toggle', [PanelController::class, 'toggleItem'])->name('items.toggle');
+    Route::delete('/items/{item}', [PanelController::class, 'deleteItem'])->name('items.delete');
+});

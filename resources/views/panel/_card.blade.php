@@ -1,0 +1,132 @@
+@php
+    $missing = $order->missingFields();
+    $total = $order->items->count();
+    $doneCount = $order->items->where('done', true)->count();
+    $late = $order->status !== 'entregado' && $order->delivery_date->lt(today());
+@endphp
+<article class="card s-{{ $order->status }}" id="o{{ $order->id }}">
+    <div class="head">
+        <strong>#{{ $order->id }} · {{ $order->displayName() }}</strong>
+        <span class="time">{{ $order->scheduled_time ?? '--:--' }}</span>
+    </div>
+    <div class="meta">
+        @if ($order->phone) 📱 {{ $order->phone }} · @endif
+        @if ($late) <strong style="color:#c53030">de {{ $order->delivery_date->format('d/m') }}</strong> @endif
+        @if ($order->status === 'entregado' && $order->delivered_at)
+            ✔ {{ $order->delivery_type === 'envio' ? 'Despachado' : 'Retirado' }} a las {{ $order->delivered_at->format('H:i') }}
+        @endif
+    </div>
+
+    <div>
+        @if ($order->source === 'web') <span class="badge ok">Carta web</span> @endif
+        @if ($order->delivery_type === 'envio') <span class="badge blue">🛵 Envío</span>
+        @elseif ($order->delivery_type === 'retiro') <span class="badge blue">🛍️ Retiro</span> @endif
+        @if ($order->paid) <span class="badge ok">💲 Pagado</span> @else <span class="badge warn">Sin pago</span> @endif
+        @if ($order->receipt_path) <a class="badge ok" href="{{ route('orders.receipt', $order) }}" target="_blank" style="text-decoration:none">🧾 Ver comprobante</a> @endif
+        @if ($total) <span class="badge {{ $doneCount === $total ? 'ok' : '' }}">{{ $doneCount }}/{{ $total }} salieron</span> @endif
+        @if ($order->total() > 0) <span class="badge" style="background:#1f2a22;color:#fff">$ {{ number_format($order->total(), 0, ',', '.') }}</span> @endif
+        @if ($order->tartaDayWarning()) <span class="badge warn">⚠ tartas solo martes y jueves</span> @endif
+        @foreach ($missing as $m) <span class="badge warn">falta {{ $m }}</span> @endforeach
+    </div>
+
+    @if ($order->address)
+        <div class="meta">📍 {{ $order->address }}</div>
+    @endif
+    @if ($order->notes)
+        <div class="meta">📝 {{ $order->notes }}</div>
+    @endif
+
+    {{-- Ítems: tildar cuando salen de cocina --}}
+    <ul class="items">
+        @foreach ($order->items as $item)
+            <li class="{{ $item->done ? 'done' : '' }}">
+                <form method="post" action="{{ route('items.toggle', $item) }}">@csrf
+                    <button class="chk" title="Marcar como salió de cocina">{{ $item->done ? '✓' : '' }}</button>
+                </form>
+                <span>{{ $item->quantity }}× {{ $item->name }}
+                    @if ($item->notes) <em style="color:#8a6100">· {{ $item->notes }}</em> @endif
+                    @if (! $item->product_id) <small class="badge warn">sin precio</small> @endif
+                </span>
+                @if ($item->done && $item->done_at) <small style="color:#6b7a6f">{{ $item->done_at->format('H:i') }}</small> @endif
+                <form method="post" action="{{ route('items.delete', $item) }}">@csrf @method('DELETE')
+                    <button class="btn ghost sm" title="Quitar">✕</button>
+                </form>
+            </li>
+        @endforeach
+    </ul>
+
+    <details @if (! $total) open @endif>
+        <summary>+ Agregar de la carta</summary>
+        <form method="post" action="{{ route('orders.product', $order) }}">@csrf
+            <select name="product_id" required>
+                <option value="">Elegir plato…</option>
+                @foreach ($products as $cat => $list)
+                    <optgroup label="{{ \App\Models\Product::CATEGORIES[$cat] ?? $cat }}">
+                        @foreach ($list as $prod)
+                            <option value="{{ $prod->id }}">{{ $prod->name }} — ${{ number_format($prod->price, 0, ',', '.') }}</option>
+                        @endforeach
+                    </optgroup>
+                @endforeach
+            </select>
+            <div class="row">
+                <input type="number" name="qty" value="1" min="1" max="50" style="max-width:70px">
+                <input name="notes" placeholder="Aclaración: sin tomate, cambiar arroz por fideo…">
+            </div>
+            <button class="btn sm">Agregar</button>
+        </form>
+        <details style="margin-top:6px">
+            <summary>…o escribirlo</summary>
+            <form method="post" action="{{ route('orders.items', $order) }}">@csrf
+                <textarea name="items" rows="3" placeholder="Uno por línea. Ej:&#10;2 ibérica sin tomate&#10;1 wrap pollo"></textarea>
+                <button class="btn sm" style="margin-top:4px">Agregar</button>
+            </form>
+        </details>
+    </details>
+
+    @if ($order->raw_text)
+        <details>
+            <summary>Mensaje original</summary>
+            <div class="raw">{{ $order->raw_text }}</div>
+        </details>
+    @endif
+
+    <details>
+        <summary>Editar datos</summary>
+        <form method="post" action="{{ route('orders.update', $order) }}">@csrf @method('PUT')
+            <input name="customer_name" value="{{ $order->customer_name }}" placeholder="Nombre">
+            <input name="phone" value="{{ $order->phone }}" placeholder="Teléfono">
+            <div class="row">
+                <select name="delivery_type">
+                    <option value="">Retiro/Envío…</option>
+                    <option value="retiro" @selected($order->delivery_type === 'retiro')>Retiro</option>
+                    <option value="envio" @selected($order->delivery_type === 'envio')>Envío</option>
+                </select>
+                <input type="time" name="scheduled_time" value="{{ $order->scheduled_time }}">
+            </div>
+            <input name="address" value="{{ $order->address }}" placeholder="Dirección">
+            <textarea name="notes" rows="2" placeholder="Notas internas">{{ $order->notes }}</textarea>
+            <label><input type="checkbox" name="paid" value="1" style="width:auto" @checked($order->paid)> Pagado</label>
+            <button class="btn sm">Guardar</button>
+        </form>
+    </details>
+
+    <div class="actions">
+        @if ($order->nextStatus())
+            <form method="post" action="{{ route('orders.status', $order) }}">@csrf
+                <input type="hidden" name="status" value="{{ $order->nextStatus() }}">
+                <button class="btn">{{ $order->nextLabel() }} →</button>
+            </form>
+        @endif
+        @if ($order->status === 'entregado')
+            <form method="post" action="{{ route('orders.status', $order) }}">@csrf
+                <input type="hidden" name="status" value="listo">
+                <button class="btn ghost sm">↩ Reabrir</button>
+            </form>
+        @else
+            <form method="post" action="{{ route('orders.status', $order) }}" onsubmit="return confirm('¿Cancelar el pedido?')">@csrf
+                <input type="hidden" name="status" value="cancelado">
+                <button class="btn danger sm">Cancelar</button>
+            </form>
+        @endif
+    </div>
+</article>

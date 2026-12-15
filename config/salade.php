@@ -1,0 +1,19 @@
+<?php
+
+return [
+    // Clave para entrar al panel de cocina/mostrador
+    'panel_password' => env('PANEL_PASSWORD', 'salade2026'),
+
+    // WhatsApp del comercio, solo dígitos con código de país (Argentina móvil: 549 + área + número)
+    'whatsapp' => preg_replace('/\D/', '', (string) env('SHOP_WHATSAPP', '')),
+
+    'alias' => env('SALADE_ALIAS', 'salade.gourmet'),
+    'titular' => env('SALADE_TITULAR', 'María José Avellaneda'),
+    'address' => env('SALADE_ADDRESS', 'Pasaje Cesar Carrizo 334'),
+
+    // Atención: lunes a viernes, dos turnos (paso de 30 minutos)
+    // Anticipación mínima (minutos) para pedidos del mismo día
+    'lead_minutes' => (int) env('SALADE_LEAD_MINUTES', 30),
+
+    'windows' => [['11:00', '14:30'], ['19:00', '22:00']],
+];

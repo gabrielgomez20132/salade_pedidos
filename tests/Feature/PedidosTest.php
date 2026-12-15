@@ -1,0 +1,134 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Order;
+use Database\Seeders\ProductSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class PedidosTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(ProductSeeder::class);
+    }
+
+    private function login(): void
+    {
+        $this->post('/login', ['password' => config('salade.panel_password')])->assertRedirect('/panel');
+    }
+
+    public function test_panel_requiere_clave(): void
+    {
+        $this->get('/panel')->assertRedirect('/login');
+        $this->login();
+        $this->get('/panel')->assertOk();
+    }
+
+    public function test_pedido_se_completa_leyendo_el_mensaje_pegado(): void
+    {
+        $this->login();
+        $this->post('/pedidos', [
+            'raw_text' => "Hola!\nNombre: juan pérez\nPara retirar a las 13:30",
+            'items' => "2 ensalada ibérica sin tomate\ntarta de choclo",
+        ])->assertRedirect();
+
+        $order = Order::with('items')->firstOrFail();
+        $this->assertSame('Juan Pérez', $order->customer_name);
+        $this->assertSame('retiro', $order->delivery_type);
+        $this->assertSame('13:30', $order->scheduled_time);
+        $this->assertSame('nuevo', $order->status);
+        $this->assertCount(2, $order->items);
+        $this->assertSame(2, $order->items[0]->quantity);
+        $this->assertSame('Ensalada Ibérica', $order->items[0]->name);
+        $this->assertSame('sin tomate', $order->items[0]->notes);
+        $this->assertSame(7200, $order->items[0]->unit_price);
+        $this->assertSame('Tarta Choclo', $order->items[1]->name);
+        $this->assertSame(2 * 7200 + 6800, $order->total());
+    }
+
+    public function test_sin_items_escritos_lee_la_carta_del_mensaje(): void
+    {
+        $this->login();
+        $this->post('/pedidos', ['raw_text' => 'Hola soy Ana, retiro a las 12:30. Quiero 2 ibérica y 1 wrap pollo']);
+
+        $order = Order::with('items')->firstOrFail();
+        $this->assertSame('Ana', $order->customer_name);
+        $this->assertSame(['Ensalada Ibérica' => 2, 'Wrap Pollo' => 1], $order->items->pluck('quantity', 'name')->all());
+    }
+
+    public function test_item_fuera_de_carta_queda_sin_precio(): void
+    {
+        $this->login();
+        $this->post('/pedidos', ['customer_name' => 'Pedro', 'items' => '1 cosa rara']);
+
+        $item = Order::firstOrFail()->items()->firstOrFail();
+        $this->assertNull($item->product_id);
+        $this->assertSame(0, $item->unit_price);
+    }
+
+    public function test_actualizar_precios_no_cambia_pedidos_viejos(): void
+    {
+        $this->login();
+        $this->post('/pedidos', ['customer_name' => 'Eva', 'items' => '1 queen']);
+        $p = \App\Models\Product::where('name', 'Ensalada Queen')->firstOrFail();
+
+        $this->post('/carta', ['prices' => [$p->id => 9000], 'active' => [$p->id => 1]]);
+
+        $this->assertSame(9000, $p->fresh()->price);
+        $this->assertSame(7500, Order::firstOrFail()->items()->firstOrFail()->unit_price);
+    }
+
+    public function test_datos_manuales_tienen_prioridad_sobre_el_mensaje(): void
+    {
+        $this->login();
+        $this->post('/pedidos', [
+            'raw_text' => 'soy Ana, retiro a las 12',
+            'customer_name' => 'Ana María',
+            'delivery_type' => 'envio',
+            'items' => '1 tarta',
+        ]);
+
+        $order = Order::firstOrFail();
+        $this->assertSame('Ana María', $order->customer_name);
+        $this->assertSame('envio', $order->delivery_type);
+        $this->assertSame('12:00', $order->scheduled_time);
+    }
+
+    public function test_pedido_vacio_es_rechazado(): void
+    {
+        $this->login();
+        $this->post('/pedidos', [])->assertSessionHasErrors('customer_name');
+        $this->assertSame(0, Order::count());
+    }
+
+    public function test_tildar_todos_los_items_pasa_a_listo_y_se_registra_la_entrega(): void
+    {
+        $this->login();
+        $this->post('/pedidos', ['customer_name' => 'Luis', 'items' => "1 queen\n1 wrap pollo"]);
+        $order = Order::with('items')->firstOrFail();
+
+        $this->post("/items/{$order->items[0]->id}/toggle");
+        $this->assertSame('preparando', $order->fresh()->status);
+
+        $this->post("/items/{$order->items[1]->id}/toggle");
+        $this->assertSame('listo', $order->fresh()->status);
+
+        $this->post("/pedidos/{$order->id}/estado", ['status' => 'entregado']);
+        $order->refresh();
+        $this->assertSame('entregado', $order->status);
+        $this->assertNotNull($order->delivered_at);
+    }
+
+    public function test_tablero_muestra_resumen_de_items(): void
+    {
+        $this->login();
+        $this->post('/pedidos', ['customer_name' => 'Eva', 'items' => '3 ensalada queen']);
+
+        $this->get('/panel')->assertOk()->assertSee('Ensalada Queen')->assertSee('0/3');
+    }
+}

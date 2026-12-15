@@ -1,0 +1,155 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Order;
+use App\Models\Product;
+use Database\Seeders\ProductSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Tests\TestCase;
+
+class CartaTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(ProductSeeder::class);
+        config(['salade.whatsapp' => '5493834123456']);
+    }
+
+    private function payload(array $cart, array $over = []): array
+    {
+        return $over + [
+            'customer_name' => 'Laura Gómez',
+            'phone' => '3834123456',
+            'delivery_type' => 'retiro',
+            'delivery_date' => now()->next(Carbon::WEDNESDAY)->toDateString(),
+            'scheduled_time' => '13:00',
+            'cart' => json_encode($cart),
+        ];
+    }
+
+    private function id(string $name): int
+    {
+        return Product::where('name', $name)->firstOrFail()->id;
+    }
+
+    public function test_la_carta_publica_muestra_productos_y_no_el_plan(): void
+    {
+        $res = $this->get('/')->assertOk();
+        $res->assertSee('Ibérica', false)->assertSee('Wrap Pollo', false);
+        $res->assertDontSee('Plan mensual');
+    }
+
+    public function test_pedido_de_la_carta_se_guarda_con_precios_del_servidor(): void
+    {
+        $res = $this->post('/pedido', $this->payload([
+            ['pid' => $this->id('Ensalada Ibérica'), 'qty' => 2, 'choices' => ['Base' => 'Fideo'], 'removed' => ['Maní'], 'note' => 'poco aderezo', 'price' => 1],
+            ['pid' => $this->id('Wrap Pollo'), 'qty' => 1],
+        ]));
+
+        $order = Order::with('items')->firstOrFail();
+        $res->assertRedirect();
+        $this->assertSame('web', $order->source);
+        $this->assertSame('nuevo', $order->status);
+        $this->assertSame('13:00', $order->scheduled_time);
+        $this->assertSame('Fideo · sin maní · poco aderezo', $order->items[0]->notes);
+        $this->assertSame(7200, $order->items[0]->unit_price);      // el "price":1 del navegador se ignora
+        $this->assertSame(2 * 7200 + 7400, $order->total());
+    }
+
+    public function test_pagina_de_gracias_requiere_url_firmada_y_arma_el_link_de_whatsapp(): void
+    {
+        $res = $this->post('/pedido', $this->payload([['pid' => $this->id('Ensalada Queen'), 'qty' => 1]]));
+        $url = $res->headers->get('Location');
+
+        $this->get($url)->assertOk()->assertSee('https://wa.me/5493834123456?text=', false);
+        $id = Order::firstOrFail()->id;
+        $this->get("/gracias/{$id}")->assertForbidden();
+    }
+
+    public function test_envio_exige_direccion(): void
+    {
+        $this->post('/pedido', $this->payload([['pid' => $this->id('Ensalada Queen'), 'qty' => 1]], ['delivery_type' => 'envio']))
+            ->assertSessionHasErrors('address');
+        $this->assertSame(0, Order::count());
+    }
+
+    public function test_no_se_atiende_fin_de_semana_ni_fuera_de_horario(): void
+    {
+        $cart = [['pid' => $this->id('Ensalada Queen'), 'qty' => 1]];
+
+        $this->post('/pedido', $this->payload($cart, ['delivery_date' => now()->next(Carbon::SATURDAY)->toDateString()]))
+            ->assertSessionHasErrors('delivery_date');
+        $this->post('/pedido', $this->payload($cart, ['scheduled_time' => '16:00']))
+            ->assertSessionHasErrors('scheduled_time');
+        $this->assertSame(0, Order::count());
+    }
+
+    public function test_tartas_solo_martes_y_jueves(): void
+    {
+        $cart = [['pid' => $this->id('Tarta Choclo'), 'qty' => 1]];
+
+        $this->post('/pedido', $this->payload($cart)) // miércoles
+            ->assertSessionHasErrors('cart');
+        $this->post('/pedido', $this->payload($cart, ['delivery_date' => now()->next(Carbon::TUESDAY)->toDateString()]))
+            ->assertSessionHasNoErrors();
+        $this->assertSame(1, Order::count());
+    }
+
+    public function test_ingredientes_u_opciones_inventados_son_rechazados(): void
+    {
+        $this->post('/pedido', $this->payload([['pid' => $this->id('Ensalada Queen'), 'qty' => 1, 'removed' => ['Caviar']]]))
+            ->assertSessionHasErrors('cart');
+        $this->post('/pedido', $this->payload([['pid' => $this->id('Ensalada Ibérica'), 'qty' => 1, 'choices' => ['Base' => 'Quinoa']]]))
+            ->assertSessionHasErrors('cart');
+        $this->assertSame(0, Order::count());
+    }
+
+    public function test_productos_sin_precio_o_planes_no_se_pueden_pedir(): void
+    {
+        $this->post('/pedido', $this->payload([['pid' => $this->id('Jugo natural'), 'qty' => 1]]))->assertSessionHasErrors('cart');
+        $this->post('/pedido', $this->payload([['pid' => $this->id('Plan mensual - retira por el local'), 'qty' => 1]]))->assertSessionHasErrors('cart');
+    }
+
+    public function test_cliente_sube_comprobante_y_solo_el_panel_lo_ve(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+        $order = Order::create([
+            'customer_name' => 'Laura', 'delivery_type' => 'retiro', 'scheduled_time' => '13:00',
+            'delivery_date' => now()->toDateString(), 'source' => 'web',
+        ]);
+
+        $url = \Illuminate\Support\Facades\URL::signedRoute('gracias.comprobante', ['order' => $order->id]);
+        $this->post($url, ['comprobante' => \Illuminate\Http\UploadedFile::fake()->image('captura.jpg')])->assertRedirect();
+        $this->assertNotNull($order->fresh()->receipt_path);
+
+        // sin firma no se puede subir
+        $this->post('/gracias/'.$order->id.'/comprobante', ['comprobante' => \Illuminate\Http\UploadedFile::fake()->image('x.jpg')])->assertStatus(403);
+        // un archivo que no es imagen/PDF se rechaza
+        $this->post($url, ['comprobante' => \Illuminate\Http\UploadedFile::fake()->create('virus.exe', 10)])->assertSessionHasErrors('comprobante');
+
+        // el comprobante solo se ve con sesión del panel
+        $this->get(route('orders.receipt', $order))->assertRedirect(route('login'));
+        $this->withSession(['panel_ok' => true])->get(route('orders.receipt', $order))->assertOk();
+    }
+
+    public function test_horario_pasado_o_sin_anticipacion_se_rechaza_el_mismo_dia(): void
+    {
+        Carbon::setTestNow(Carbon::parse('next wednesday 12:20'));
+        $cart = [['pid' => $this->id('Ensalada Ibérica'), 'qty' => 1]];
+        $hoy = now()->toDateString();
+
+        $this->post('/pedido', $this->payload($cart, ['delivery_date' => $hoy, 'scheduled_time' => '11:30']))
+            ->assertSessionHasErrors('scheduled_time');   // ya pasó
+        $this->post('/pedido', $this->payload($cart, ['delivery_date' => $hoy, 'scheduled_time' => '12:30']))
+            ->assertSessionHasErrors('scheduled_time');   // menos de 30 min
+        $this->post('/pedido', $this->payload($cart, ['delivery_date' => $hoy, 'scheduled_time' => '13:30']))
+            ->assertSessionHasNoErrors();
+
+        Carbon::setTestNow();
+    }
+}
