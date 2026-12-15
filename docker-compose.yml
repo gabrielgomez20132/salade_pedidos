@@ -3,7 +3,7 @@
 # Mismo esquema que stokpos / control-soft:
 #   - el codigo y storage/ (comprobantes) viven en el HOST (bind mount "./"): un rebuild no los toca
 #   - MySQL es el compartido del VPS (red externa mysql_default, host "mysql")
-#   - el nginx-proxy central entra por http://172.17.0.1:9020 (ver deploy/nginx-proxy/salade.conf)
+#   - el nginx-proxy central entra por http://172.17.0.1:9021 (ver deploy/nginx-proxy/salade.conf)
 #   - no hay frontend que compilar (la carta y el panel llevan su CSS/JS adentro): no hay contenedor de Node
 #
 # Deploy / actualizacion:   ./deploy.sh
@@ -41,8 +41,8 @@ services:
     ports:
       # Solo en la IP interna de Docker: desde internet se entra unicamente por
       # el nginx-proxy (con HTTPS). Publicarlo en 0.0.0.0 dejaria el sitio
-      # abierto por http://IP:9020 salteando el proxy.
-      - "172.17.0.1:9020:80"
+      # abierto por http://IP:9021 salteando el proxy.
+      - "172.17.0.1:9021:80"
     depends_on:
       - salade_app
     networks:

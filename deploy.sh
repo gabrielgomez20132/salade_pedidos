@@ -27,7 +27,7 @@
 set -euo pipefail
 
 COMPOSE_DIR="$(cd "$(dirname "$0")" && pwd)"
-HOST_PORT="9020"
+HOST_PORT="9021"
 DO_PULL=1
 BRANCH="main"
 

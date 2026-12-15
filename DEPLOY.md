@@ -4,7 +4,7 @@ Mismo esquema que **StokPOS** y **control-soft**:
 
 ```
 Internet ──HTTPS──> nginx-proxy (/opt/docker/nginx-proxy)
-                       │  proxy_pass http://172.17.0.1:9020
+                       │  proxy_pass http://172.17.0.1:9021
                        ▼
                  salade_nginx (nginx:1.27-alpine) ──fastcgi──> salade_app (PHP 8.3-FPM)
                                                                     │ red mysql_default
@@ -16,11 +16,11 @@ Internet ──HTTPS──> nginx-proxy (/opt/docker/nginx-proxy)
 |---|---|---|
 | Carpeta | `/opt/docker/stokpos` | `/opt/docker/salade` |
 | Contenedores | `stokpos_app`, `stokpos_nginx` | `salade_app`, `salade_nginx` |
-| Puerto interno | `9013` | `9020` (solo en `172.17.0.1`) |
+| Puerto interno | `9013` | `9021` (solo en `172.17.0.1`) |
 | Base | `stokpos` | `salade` |
 | Frontend a compilar | Vite | **ninguno** (CSS/JS van dentro de las vistas) |
 
-Antes de empezar, comprobá que el puerto 9020 esté libre: `ss -tlnp | grep 9020` (si está ocupado, cambialo en `docker-compose.yml`, `deploy.sh` y `deploy/nginx-proxy/salade.conf`).
+Antes de empezar, comprobá que el puerto 9021 esté libre: `ss -tlnp | grep 9021` (si está ocupado, cambialo en `docker-compose.yml`, `deploy.sh` y `deploy/nginx-proxy/salade.conf`).
 
 ## Primera vez
 
