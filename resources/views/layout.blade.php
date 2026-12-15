@@ -83,8 +83,15 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--gd);font-weight:600}
 @media(max-width:700px){.newgrid{grid-template-columns:1fr}.top{padding:10px 14px}.top h1{font-size:24px}.cols,.chips,.newbox{padding-left:14px;padding-right:14px}}
 
 /* ---- ingreso ---- */
-.login{max-width:340px;margin:14vh auto;background:var(--paper);padding:28px;border-radius:18px;border:1px solid var(--line);box-shadow:0 10px 30px rgba(23,79,51,.12)}
-.login h2{font-size:34px;text-transform:uppercase;letter-spacing:.03em;color:var(--gd);margin:0 0 4px}
+.loginwrap{min-height:100vh;display:grid;place-items:center;padding:20px;background:radial-gradient(circle at 20% 10%,#dff0e4 0,transparent 45%),radial-gradient(circle at 85% 90%,#e8f3df 0,transparent 40%),var(--bg)}
+.login{width:100%;max-width:380px;background:var(--paper);padding:34px 30px 30px;border-radius:20px;border:1px solid var(--line);box-shadow:0 14px 40px rgba(23,79,51,.14);text-align:center}
+.login .logo{width:68px;height:68px;margin:0 auto 10px;border-radius:20px;background:linear-gradient(135deg,var(--g),#2b8556);display:grid;place-items:center;font-size:34px;box-shadow:0 6px 16px rgba(31,107,67,.3)}
+.login h2{font-size:36px;line-height:1;text-transform:uppercase;letter-spacing:.03em;color:var(--gd);margin:0;text-wrap:balance}
+.login .sub{margin:6px 0 22px;color:var(--mut)}
+.login label{display:block;text-align:left;font-weight:600;margin-bottom:6px}
+.login input{padding:12px 14px;font-size:16px;border-radius:12px}
+.login .btn{width:100%;margin-top:14px;padding:13px;font-size:16px;border-radius:12px}
+.login .err{text-align:left;margin:8px 0 0}
 .err{color:#c53030;font-size:13px}
 </style>
 </head>
