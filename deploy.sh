@@ -13,13 +13,16 @@
 #   3. levanta los contenedores (SIN down -v)
 #   4. composer install --no-dev
 #   5. modo mantenimiento -> migraciones SOLO si hay nuevas (con backup antes)
-#      -> carga de la carta (ProductSeeder) SOLO la primera vez (base vacia)
+#      -> seeders SOLO los nuevos (salade:seed-pending; queda registro en la tabla seeder_runs)
 #   6. caches de config/rutas/vistas y salida del modo mantenimiento
-#   7. prueba que /up responda
+#   7. prueba que /up y la carta respondan
 #
-# IMPORTANTE: el ProductSeeder NO se vuelve a correr nunca solo. Si se corriera
-# de nuevo pisaria los precios que el comercio cambio desde el panel
-# ("Carta y precios"). Por eso no hay opcion --seed.
+# Seeders: para agregar datos nuevos (ej. productos nuevos) crear una clase nueva en
+# database/seeders/ (ej. NuevosProductosSeeder). En el proximo deploy corre UNA vez.
+# Cada seeder tiene que ser idempotente. El ProductSeeder nunca pisa precios del panel.
+#
+# Si algo falla despues de bajar el codigo, el script imprime como volver a la version
+# anterior. Todo lo que muestra tambien queda en deploy.log.
 # =============================================================================
 set -euo pipefail
 
@@ -44,6 +47,14 @@ die() { echo "ERROR: $*" >&2; exit 1; }
 [[ "$(id -u)" -eq 0 ]] || die "Corre este script como root (o con sudo)."
 cd "$COMPOSE_DIR"
 command -v docker >/dev/null || die "No esta instalado docker."
+
+# un solo deploy a la vez + registro en deploy.log
+exec 9>"$COMPOSE_DIR/.deploy.lock"
+flock -n 9 || die "Ya hay otro deploy corriendo."
+exec > >(tee -a "$COMPOSE_DIR/deploy.log") 2>&1
+echo "######## deploy $(date '+%F %T') ########"
+ANTES=""
+trap 'rc=$?; if [[ $rc -ne 0 ]]; then echo; echo "!! El deploy fallo (codigo $rc)."; if [[ -n "$ANTES" ]]; then echo "   Para volver al codigo anterior:  git checkout $ANTES && ./deploy.sh --no-pull"; fi; echo "   Logs: docker compose logs --tail=80   |   storage/logs/laravel-*.log"; fi' EXIT
 
 app()     { docker compose exec -T salade_app "$@"; }
 artisan() { app php artisan "$@"; }
@@ -117,7 +128,7 @@ log "5/7  Base de datos"
 grep -q '^APP_KEY=base64:' .env || artisan key:generate --force
 artisan config:clear >/dev/null
 artisan down --retry=15 --refresh=15 || true
-trap 'artisan up >/dev/null 2>&1 || true' EXIT
+trap 'rc=$?; artisan up >/dev/null 2>&1 || true; if [[ $rc -ne 0 ]]; then echo; echo "!! El deploy fallo (codigo $rc)."; [[ -n "$ANTES" ]] && echo "   Para volver al codigo anterior:  git checkout $ANTES && ./deploy.sh --no-pull"; echo "   Logs: docker compose logs --tail=80   |   storage/logs/laravel-*.log"; fi' EXIT
 
 # Primera vez = la base todavia no tiene la tabla de migraciones.
 ESTADO="$(artisan migrate:status 2>&1 | tr -d '\r' || true)"
@@ -129,8 +140,6 @@ fi
 if [[ "$PRIMERA" -eq 1 ]]; then
   echo "     base nueva: se crean todas las tablas"
   artisan migrate --force
-  echo "     cargando la carta (ProductSeeder, solo esta vez)"
-  artisan db:seed --class='Database\Seeders\ProductSeeder' --force
 elif echo "$ESTADO" | grep -qE 'Pending|Pendiente'; then
   echo "     migraciones pendientes:"
   echo "$ESTADO" | grep -E 'Pending|Pendiente' | sed 's/^ */       /'
@@ -139,6 +148,16 @@ elif echo "$ESTADO" | grep -qE 'Pending|Pendiente'; then
 else
   echo "     sin migraciones nuevas: no se toca la base"
 fi
+
+# Seeders nuevos (los ya corridos no se repiten). Si hay alguno y no se hizo backup, se hace.
+PEND="$(artisan salade:seed-pending --list 2>/dev/null | tr -d '\r' || true)"
+if [[ -n "$PEND" ]]; then
+  echo "     seeders nuevos:"; echo "$PEND" | sed 's/^/       /'
+  if [[ "$PRIMERA" -eq 0 ]] && ! echo "$ESTADO" | grep -qE 'Pending|Pendiente'; then
+    ./backup.sh --solo-base || die "Fallo el backup: no cargo seeders."
+  fi
+fi
+artisan salade:seed-pending
 
 # ----------------------------------------------------------------------------- 6
 log "6/7  Caches"
@@ -153,11 +172,12 @@ trap - EXIT
 
 # ----------------------------------------------------------------------------- 7
 log "7/7  Prueba"
-if curl -fsS -o /dev/null "http://172.17.0.1:${HOST_PORT}/up"; then
-  echo "     /up responde OK"
-else
-  die "El sitio no responde en http://172.17.0.1:${HOST_PORT}/up — mira: docker compose logs --tail=80"
-fi
+curl -fsS -o /dev/null "http://172.17.0.1:${HOST_PORT}/up" || die "El sitio no responde en http://172.17.0.1:${HOST_PORT}/up — mira: docker compose logs --tail=80"
+echo "     /up responde OK"
+CODE="$(curl -s -o /dev/null -w '%{http_code}' "http://172.17.0.1:${HOST_PORT}/")"
+[[ "$CODE" == "200" ]] || die "La carta (/) devolvio HTTP ${CODE}: mira storage/logs/laravel-*.log"
+echo "     la carta (/) responde 200"
+docker image prune -f >/dev/null 2>&1 || true
 
 APP_URL="$(grep '^APP_URL=' .env | cut -d= -f2-)"
 echo

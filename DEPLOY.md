@@ -79,7 +79,11 @@ crontab -e
 ```bash
 cd /opt/docker/salade && ./deploy.sh
 ```
-Las **migraciones** corren solo si hay nuevas (antes hace backup). La carta (`ProductSeeder`) se carga **una sola vez**: si se volviera a correr, pisaría los precios cambiados desde el panel.
+Qué hace: baja el código (`git pull --ff-only`), reconstruye la imagen, `composer install`, y **solo si hay novedades** corre las migraciones y los seeders nuevos (con backup de la base antes). Después rearma los caches, prueba `/up` y la carta, y deja todo en `deploy.log`. Mientras migra, el sitio muestra "en mantenimiento" unos segundos. Si algo falla, imprime el comando para volver al código anterior.
+
+**Seeders nuevos:** para cargar datos nuevos (ej. productos nuevos) creá una clase nueva en `database/seeders/` (ej. `NuevosProductosSeeder`, idempotente). En el próximo deploy corre **una sola vez**; queda anotada en la tabla `seeder_runs`. El `ProductSeeder` nunca pisa precios ni "activo" cambiados desde el panel.
+
+Opciones: `./deploy.sh --no-pull` (despliega lo que hay) y `./deploy.sh --branch dev`.
 
 ## Comandos útiles
 ```bash

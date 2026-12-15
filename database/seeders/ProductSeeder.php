@@ -59,19 +59,21 @@ class ProductSeeder extends Seeder
 
         foreach ($rows as $i => $r) {
             [$cat, $name, $aliases, $price] = $r;
-            Product::updateOrCreate(
-                ['name' => $name],
-                [
-                    'category' => $cat,
-                    'aliases' => $aliases,
-                    'price' => $price,
-                    'ingredients' => $r[4] ?? [],
-                    'choices' => $r[5] ?? [],
-                    'description' => $r[6] ?? null,
-                    'sort' => $i,
-                    'active' => true,
-                ]
-            );
+            $data = [
+                'category' => $cat,
+                'aliases' => $aliases,
+                'ingredients' => $r[4] ?? [],
+                'choices' => $r[5] ?? [],
+                'description' => $r[6] ?? null,
+                'sort' => $i,
+            ];
+            $p = Product::firstOrNew(['name' => $name]);
+            // El precio y "activo" son del comercio (panel "Carta y precios"): solo se
+            // cargan al crear el producto, nunca se pisan si el seeder se vuelve a correr.
+            if (! $p->exists) {
+                $data += ['price' => $price, 'active' => true];
+            }
+            $p->fill($data)->save();
         }
     }
 }
