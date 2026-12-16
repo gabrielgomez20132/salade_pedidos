@@ -182,7 +182,7 @@ class PedidosTest extends TestCase
 
         $r = $this->withSession(['panel_ok' => true])->get(route('sales', ['desde' => $hoy, 'hasta' => $hoy]));
         $r->assertOk()
-            ->assertSee('Resumen rápido')->assertSee('Por día de la semana')->assertSee('A qué hora piden')
+            ->assertSee('Resumen rápido')->assertSee('Por día de la semana')->assertSee('Horarios de entrega')
             ->assertSee('Retiro, envío y canal')->assertSee('Qué categoría vende más')->assertSee('Clientes')
             ->assertSee('Barrios con más envíos')->assertSee('Centro')->assertSee('Cobros')
             ->assertSee('Comparado con el período anterior');

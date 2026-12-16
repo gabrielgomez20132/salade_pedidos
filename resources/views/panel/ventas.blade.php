@@ -61,11 +61,11 @@ h2.vt{font:700 22px/1.2 'Nunito',sans-serif;color:var(--gd);margin:26px 0 10px}
 .mini small{display:block;color:var(--mut);font-size:12px}
 .mini strong{display:block;font:700 22px/1.15 'Barlow Condensed',sans-serif;margin-top:2px}
 .mini em{display:block;font-style:normal;color:var(--mut);font-size:11.5px;margin-top:1px}
-.hours{display:flex;align-items:flex-end;gap:8px;padding:16px 14px 10px;min-height:150px;overflow-x:auto}
-.hcol{flex:1;min-width:34px;text-align:center;font-size:12px;color:var(--mut)}
-.hcol b{display:block;color:var(--ink,#222);font-size:13px}
-.hcol i{display:block;margin:4px auto;width:100%;max-width:38px;background:linear-gradient(180deg,#48b07b,#2f855a);border-radius:7px 7px 3px 3px;min-height:4px}
-.hcol.top i{background:linear-gradient(180deg,#ecc05a,#d69e2e)}
+.hrs{display:flex;align-items:flex-end;gap:8px;padding:16px 14px 10px;min-height:150px;overflow-x:auto}
+.hrs .hcol{flex:1;min-width:58px;text-align:center;font-size:12px;color:var(--mut)}
+.hrs .hcol b{display:block;font-weight:600;color:var(--ink,#222);font-size:13px}
+.hrs .hcol i{display:block;margin:4px auto;width:100%;max-width:38px;background:linear-gradient(180deg,#48b07b,#2f855a);border-radius:7px 7px 3px 3px;min-height:4px}
+.hrs .hcol.best i{background:linear-gradient(180deg,#ecc05a,#d69e2e)}
 .sp{display:flex;gap:8px;flex-wrap:wrap;padding:12px 14px}
 @media(max-width:700px){.g2{grid-template-columns:1fr}}
 .note{color:var(--mut);font-size:12.5px;margin-top:18px}
@@ -198,10 +198,11 @@ h2.vt{font:700 22px/1.2 'Nunito',sans-serif;color:var(--gd);margin:26px 0 10px}
         </div>
 
         @if (count($hours))
-            <h2 class="vt">A qué hora piden</h2>
-            <div class="vcard hours">
+            <h2 class="vt">Horarios de entrega</h2>
+            <p class="cmp" style="margin:-4px 0 10px">Cantidad de pedidos entregados según la hora que eligió el cliente para retirar o recibir. La barra amarilla es el horario con más pedidos.</p>
+            <div class="vcard hrs">
                 @foreach ($hours as $h => $x)
-                    <div class="hcol {{ $x['orders'] == $maxHr ? 'top' : '' }}"><b>{{ $x['orders'] }}</b><i style="height:{{ max(6, round($x['orders'] * 90 / $maxHr)) }}px"></i>{{ str_pad($h, 2, '0', STR_PAD_LEFT) }} hs</div>
+                    <div class="hcol {{ $x['orders'] == $maxHr ? 'best' : '' }}"><b>{{ $x['orders'] }} {{ $x['orders'] == 1 ? 'pedido' : 'pedidos' }}</b><i style="height:{{ max(6, round($x['orders'] * 90 / $maxHr)) }}px"></i>{{ str_pad($h, 2, '0', STR_PAD_LEFT) }} hs</div>
                 @endforeach
             </div>
         @endif
