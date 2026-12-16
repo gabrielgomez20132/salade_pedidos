@@ -7,7 +7,7 @@
 <title>Salade Gourmet · Pedidos</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Nunito:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{--g:#1f6b43;--gd:#174f33;--bg:#f2f5ee;--paper:#fff;--line:#dce4d6;--tx:#1d2b22;--mut:#5d6b61;--warn:#fff1c9;--warnt:#7a5400;--blue:#e2edf7;--bluet:#1f4d7a;--ok:#c6f6d5}
 *{box-sizing:border-box}
@@ -16,7 +16,7 @@ h1,h2,h3{font-family:'Barlow Condensed','Inter',sans-serif}
 
 /* ---- barra superior ---- */
 .top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:linear-gradient(135deg,var(--g),#26794d);color:#fff;padding:12px 24px;position:sticky;top:0;z-index:5;box-shadow:0 2px 10px rgba(23,79,51,.25)}
-.top h1{display:flex;align-items:center;gap:10px;font-size:30px;margin:0;font-weight:700;letter-spacing:.03em;text-transform:uppercase;line-height:1}
+.top h1{display:flex;align-items:center;gap:12px;font-family:'Nunito','Inter',sans-serif;font-size:26px;margin:0;font-weight:700;letter-spacing:0;text-transform:none;line-height:1.1}
 .datenav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .datenav input{width:auto;background:#fff;border:0;border-radius:8px;padding:6px 10px;font-weight:600}
 #clock{font-weight:700;font-variant-numeric:tabular-nums}
@@ -122,7 +122,7 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--gd);font-weight:600}
 .newbox summary{font-size:16px}
 .newgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
 .newgrid .full{grid-column:1/-1}
-@media(max-width:700px){.newgrid{grid-template-columns:1fr}.top{padding:10px 14px}.top h1{font-size:22px;gap:8px}.brand{width:40px;height:40px}.cols,.chips,.newbox{padding-left:14px;padding-right:14px}}
+@media(max-width:700px){.newgrid{grid-template-columns:1fr}.top{padding:10px 14px}.top h1{font-size:20px;gap:8px}.brand{width:40px;height:40px}.cols,.chips,.newbox{padding-left:14px;padding-right:14px}}
 
 /* ---- ingreso ---- */
 .loginwrap{min-height:100vh;display:grid;place-items:center;padding:20px;background:radial-gradient(circle at 20% 10%,#dff0e4 0,transparent 45%),radial-gradient(circle at 85% 90%,#e8f3df 0,transparent 40%),var(--bg)}
