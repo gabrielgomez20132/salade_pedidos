@@ -167,6 +167,7 @@ class MenuController extends Controller
 
         return view('menu.thanks', [
             'order' => $order,
+            'mapsUrl' => \App\Models\Setting::shopMapsUrl(),
             'waUrl' => $number ? 'https://wa.me/'.$number.'?text='.rawurlencode($text) : null,
             'shop' => config('salade'),
         ]);

@@ -351,30 +351,41 @@ class PanelController extends Controller
     {
         return view('panel.configuraciones', [
             'whatsapp' => \App\Models\Setting::shopWhatsapp(),
+            'mapsUrl' => \App\Models\Setting::shopMapsUrl(),
             'products' => Product::where('category', '!=', 'plan')->orderBy('sort')->get()->groupBy('category'),
         ]);
     }
 
     public function saveSettings(Request $request): RedirectResponse
     {
-        $request->validate(['whatsapp' => ['nullable', 'string', 'max:40']], [
+        $request->validate([
+            'whatsapp' => ['nullable', 'string', 'max:40'],
+            'maps_url' => ['nullable', 'string', 'max:300', 'url:https'],
+        ], [
             'whatsapp.max' => 'El número es demasiado largo.',
+            'maps_url.url' => 'El enlace tiene que empezar con https:// (copialo desde Google Maps, botón Compartir).',
+            'maps_url.max' => 'El enlace es demasiado largo.',
         ]);
 
-        $raw = trim((string) $request->input('whatsapp'));
-        if ($raw === '') {
-            \App\Models\Setting::put('whatsapp', null);   // vuelve al del .env
-
-            return back()->with('ok', 'Se quitó el teléfono cargado en el panel.');
+        if ($request->has('whatsapp')) {
+            $raw = trim((string) $request->input('whatsapp'));
+            if ($raw === '') {
+                \App\Models\Setting::put('whatsapp', null);   // vuelve al del .env
+            } else {
+                $digits = \App\Models\Setting::normalizePhone($raw);
+                if (strlen($digits) < 10 || strlen($digits) > 15) {
+                    return back()->withInput()->withErrors(['whatsapp' => 'El número no parece válido. Ej: 383 4 123456 (con el código de área, sin 0 ni 15).']);
+                }
+                \App\Models\Setting::put('whatsapp', $digits);
+            }
         }
 
-        $digits = \App\Models\Setting::normalizePhone($raw);
-        if (strlen($digits) < 10 || strlen($digits) > 15) {
-            return back()->withInput()->withErrors(['whatsapp' => 'El número no parece válido. Ej: 383 4 123456 (con el código de área, sin 0 ni 15).']);
+        if ($request->has('maps_url')) {
+            $url = trim((string) $request->input('maps_url'));
+            \App\Models\Setting::put('maps_url', $url === '' ? null : $url);   // vacio = el de config/salade.php
         }
-        \App\Models\Setting::put('whatsapp', $digits);
 
-        return back()->with('ok', 'Teléfono del local guardado: +'.$digits);
+        return back()->with('ok', 'Datos del local guardados.');
     }
 
     public function uploadPhoto(Request $request, Product $product): RedirectResponse

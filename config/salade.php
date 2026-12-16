@@ -10,6 +10,8 @@ return [
     'alias' => env('SALADE_ALIAS', 'salade.gourmet'),
     'titular' => env('SALADE_TITULAR', 'María José Avellaneda'),
     'address' => env('SALADE_ADDRESS', 'Pasaje Cesar Carrizo 334'),
+    // Enlace de Google Maps del local (se puede cambiar desde el panel: Configuraciones)
+    'maps_url' => env('SALADE_MAPS_URL', 'https://maps.app.goo.gl/TaZvEYTFaJjMqwRr9'),
 
     // Atención: lunes a viernes, dos turnos (paso de 30 minutos)
     // Anticipación mínima (minutos) para pedidos del mismo día (0 = solo se bloquea lo que ya pasó)

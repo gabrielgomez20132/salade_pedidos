@@ -37,6 +37,12 @@ class Setting extends Model
         return (string) static::get('whatsapp', config('salade.whatsapp'));
     }
 
+    /** Enlace de Google Maps del local: el cargado en el panel o, si no hay, el de config/salade.php. */
+    public static function shopMapsUrl(): string
+    {
+        return (string) static::get('maps_url', config('salade.maps_url'));
+    }
+
     /** Deja solo digitos y completa el codigo de Argentina (549) si falta. */
     public static function normalizePhone(string $raw): string
     {

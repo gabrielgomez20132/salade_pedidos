@@ -201,4 +201,22 @@ class PedidosTest extends TestCase
         $this->flushSession();
         $this->post(route('settings.save'), ['whatsapp' => '1'])->assertRedirect(route('login'));
     }
+
+    public function test_ubicacion_se_muestra_en_gracias_solo_para_retiro_y_se_edita(): void
+    {
+        config(['salade.maps_url' => 'https://maps.app.goo.gl/TaZvEYTFaJjMqwRr9']);
+        $mk = fn (string $tipo) => \App\Models\Order::create([
+            'customer_name' => 'Laura', 'delivery_type' => $tipo, 'address' => $tipo === 'envio' ? 'Calle 1' : null,
+            'scheduled_time' => '13:00', 'delivery_date' => now()->toDateString(), 'source' => 'web',
+        ]);
+        $url = fn ($o) => \Illuminate\Support\Facades\URL::signedRoute('gracias', ['order' => $o->id]);
+
+        $this->get($url($mk('retiro')))->assertOk()->assertSee('Abrir en Google Maps')->assertSee('maps.app.goo.gl/TaZvEYTFaJjMqwRr9');
+        $this->get($url($mk('envio')))->assertOk()->assertDontSee('Abrir en Google Maps');
+
+        $panel = $this->withSession(['panel_ok' => true]);
+        $panel->post(route('settings.save'), ['maps_url' => 'http://inseguro.com'])->assertSessionHasErrors('maps_url');
+        $panel->post(route('settings.save'), ['maps_url' => 'https://maps.app.goo.gl/OTRO'])->assertSessionHasNoErrors();
+        $this->get($url($mk('retiro')))->assertSee('maps.app.goo.gl/OTRO');
+    }
 }

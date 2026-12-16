@@ -25,6 +25,13 @@ h2{margin:0 0 6px;font-size:20px}
 .drop.has{border-style:solid;border-color:#1f6b43;background:#e3f3e9}
 .drop .fn{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .btn:disabled{opacity:.45;cursor:not-allowed}
+.loc{display:flex;gap:12px;align-items:flex-start}
+.loc .pin{flex:none;width:40px;height:40px;border-radius:12px;background:#e3f3e9;display:grid;place-items:center;font-size:20px}
+.loc .body{flex:1;min-width:0}
+.loc .url{display:block;margin:4px 0 10px;padding:8px 10px;background:#f4f6ef;border:1px dashed #cdd8c7;border-radius:8px;font-size:13px;color:#174f33;word-break:break-all;user-select:all}
+.loc .acts{display:flex;gap:8px;flex-wrap:wrap}
+.loc .acts .btn{flex:1;min-width:130px;padding:10px 12px;font-size:15px;border:0;cursor:pointer;font-family:inherit}
+.btn.ghost{background:#fff;color:#174f33;border:1.5px solid #1f6b43!important}
 </style>
 </head>
 <body>
@@ -37,6 +44,21 @@ h2{margin:0 0 6px;font-size:20px}
             · {{ $order->delivery_date->translatedFormat('l d/m') }} a las {{ $order->scheduled_time }} hs
         </p>
     </div>
+
+    @if ($order->delivery_type === 'retiro' && $mapsUrl)
+        <div class="card loc">
+            <div class="pin">📍</div>
+            <div class="body">
+                <h2 style="font-size:18px">Cómo llegar</h2>
+                <p style="margin:0;color:#5d6b61;font-size:14px">{{ $shop['address'] }}</p>
+                <span class="url" id="mapUrl">{{ $mapsUrl }}</span>
+                <div class="acts">
+                    <a class="btn" href="{{ $mapsUrl }}" target="_blank" rel="noopener">Abrir en Google Maps</a>
+                    <button class="btn ghost" type="button" id="copyMap" data-url="{{ $mapsUrl }}">Copiar enlace</button>
+                </div>
+            </div>
+        </div>
+    @endif
 
     <div class="card">
         @foreach ($order->items as $i)
@@ -85,6 +107,18 @@ h2{margin:0 0 6px;font-size:20px}
 </main>
 <script>
 try { localStorage.removeItem('salade_cart'); } catch (e) {}
+(function () {
+  const cp = document.getElementById('copyMap');
+  if (cp) cp.addEventListener('click', async () => {
+    const url = cp.dataset.url; let ok = false;
+    try { await navigator.clipboard.writeText(url); ok = true; } catch (e) {
+      const t = document.createElement('textarea'); t.value = url; t.style.position = 'fixed'; t.style.opacity = '0';
+      document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e2) {} t.remove();
+    }
+    cp.textContent = ok ? '¡Copiado!' : 'Mantené apretado el enlace para copiarlo';
+    setTimeout(() => { cp.textContent = 'Copiar enlace'; }, 2200);
+  });
+})();
 (function () {
   const f = document.getElementById('rcpFile'); if (!f) return;
   const drop = document.getElementById('drop'), btn = document.getElementById('rcpBtn');

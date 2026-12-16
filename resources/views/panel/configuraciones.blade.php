@@ -16,8 +16,10 @@
 .upbtn.alt:hover{background:#eef6f0}
 .upbtn.busy{opacity:.6;pointer-events:none}
 .err{color:#c53030;font-size:12px;margin-top:3px}
-.phoneform{display:flex;flex-wrap:wrap;gap:8px;align-items:center;max-width:560px}
-.phoneform input{flex:1;min-width:200px;font-size:16px;padding:10px 12px}
+.shopform{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;max-width:640px}
+.shopform label{display:block;font-weight:600;margin-bottom:2px}
+.frow{display:flex;gap:8px;align-items:center}
+.frow input{flex:1;min-width:0;font-size:16px;padding:10px 12px}
 </style>
 <header class="top">
     <h1>⚙️ Configuraciones</h1>
@@ -27,18 +29,32 @@
 @if (session('ok')) <div class="flash">✅ {{ session('ok') }}</div> @endif
 
 <div class="cwrap">
-    <h2 style="font-size:16px;color:var(--gd);margin:16px 0 4px">📞 Teléfono del local</h2>
-    <p class="meta">Es el WhatsApp al que le llega el pedido cuando el cliente toca <strong>"Enviar mi pedido por WhatsApp"</strong>. Escribilo como lo marcás vos (ej. <em>383 4 123456</em>): el código de país se completa solo.</p>
-    <form method="post" action="{{ route('settings.save') }}" class="phoneform">
+    <h2 style="font-size:16px;color:var(--gd);margin:16px 0 4px">🏪 Datos del local</h2>
+    <form method="post" action="{{ route('settings.save') }}" class="shopform">
         @csrf
-        <input type="tel" inputmode="tel" name="whatsapp" value="{{ old('whatsapp', $whatsapp ? '+'.$whatsapp : '') }}" placeholder="Ej: 383 4 123456" maxlength="40" autocomplete="off">
-        <button class="btn">Guardar</button>
-        @if ($whatsapp)
-            <a class="btn ghost" style="text-decoration:none" href="https://wa.me/{{ $whatsapp }}" target="_blank" rel="noopener">Probar en WhatsApp</a>
-        @endif
+        <label for="whatsapp">📞 Teléfono / WhatsApp</label>
+        <p class="meta">Es el WhatsApp al que le llega el pedido cuando el cliente toca <strong>"Enviar mi pedido por WhatsApp"</strong>. Escribilo como lo marcás vos (ej. <em>383 4 123456</em>): el código de país se completa solo.</p>
+        <div class="frow">
+            <input type="tel" inputmode="tel" id="whatsapp" name="whatsapp" value="{{ old('whatsapp', $whatsapp ? '+'.$whatsapp : '') }}" placeholder="Ej: 383 4 123456" maxlength="40" autocomplete="off">
+            @if ($whatsapp)
+                <a class="btn ghost" style="text-decoration:none" href="https://wa.me/{{ $whatsapp }}" target="_blank" rel="noopener">Probar</a>
+            @endif
+        </div>
+        @error('whatsapp')<div class="err">{{ $message }}</div>@enderror
+        @unless ($whatsapp)<div class="err">Todavía no hay un número cargado: el botón de WhatsApp no aparece en la pantalla de "Gracias".</div>@endunless
+
+        <label for="maps_url" style="margin-top:14px">📍 Ubicación (enlace de Google Maps)</label>
+        <p class="meta">Se muestra en la pantalla de "Gracias" a los clientes que retiran, con un botón para abrirlo y otro para copiarlo. En Google Maps: <em>Compartir → Copiar vínculo</em>.</p>
+        <div class="frow">
+            <input type="url" id="maps_url" name="maps_url" value="{{ old('maps_url', $mapsUrl) }}" placeholder="https://maps.app.goo.gl/..." maxlength="300" autocomplete="off">
+            @if ($mapsUrl)
+                <a class="btn ghost" style="text-decoration:none" href="{{ $mapsUrl }}" target="_blank" rel="noopener">Probar</a>
+            @endif
+        </div>
+        @error('maps_url')<div class="err">{{ $message }}</div>@enderror
+
+        <button class="btn" style="margin-top:14px">Guardar datos del local</button>
     </form>
-    @error('whatsapp')<div class="err" style="margin-top:6px">{{ $message }}</div>@enderror
-    @unless ($whatsapp)<div class="err" style="margin-top:6px">Todavía no hay un número cargado: el botón de WhatsApp no aparece en la pantalla de "Gracias".</div>@endunless
 
     <h2 style="font-size:16px;color:var(--gd);margin:28px 0 4px">📷 Fotos de la carta</h2>
     <p class="meta">Subí una foto por plato: se ve en la carta digital. Se recorta sola en cuadrado y se achica, así que podés subir la foto del celular tal cual (JPG, PNG o WEBP, hasta 10 MB). Al subir otra, reemplaza a la anterior.</p>
