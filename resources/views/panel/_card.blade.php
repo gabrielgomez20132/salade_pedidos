@@ -34,6 +34,8 @@
     @if ($order->address)
         <div class="meta">📍 {{ $order->address }}@if ($order->neighborhood) · <strong>Barrio {{ $order->neighborhood }}</strong>@endif</div>
     @endif
+    {{-- Entregados: solo se ve hasta la direccion/barrio; el resto se despliega con la flechita --}}
+    @if ($order->status === 'entregado') <details class="more"><summary>Ver detalle del pedido</summary> @endif
     @if ($order->notes)
         <div class="meta">📝 {{ $order->notes }}</div>
     @endif
@@ -138,4 +140,5 @@
             </form>
         @endif
     </div>
+    @if ($order->status === 'entregado') </details> @endif
 </article>

@@ -370,4 +370,15 @@ class PedidosTest extends TestCase
         $panel->get(route('panel'))->assertSeeInOrder(['Primero Entregado', 'Segundo Entregado']);
         \Illuminate\Support\Carbon::setTestNow();
     }
+
+    public function test_entregados_muestran_direccion_y_barrio_y_el_resto_se_despliega(): void
+    {
+        Order::create(['customer_name' => 'Entregada Eva', 'status' => 'entregado', 'delivery_type' => 'envio', 'address' => 'Calle Falsa 123',
+            'neighborhood' => 'Centro', 'scheduled_time' => '13:00', 'delivery_date' => now()->toDateString(), 'delivered_at' => now(), 'source' => 'manual']);
+        Order::create(['customer_name' => 'Pendiente Pia', 'status' => 'nuevo', 'delivery_type' => 'retiro', 'scheduled_time' => '13:00',
+            'delivery_date' => now()->toDateString(), 'source' => 'manual']);
+
+        $html = $this->withSession(['panel_ok' => true])->get(route('panel'))->assertOk()->assertSee('Calle Falsa 123')->assertSee('Barrio Centro')->getContent();
+        $this->assertSame(1, substr_count($html, 'class="more"'));   // solo la tarjeta entregada se pliega
+    }
 }

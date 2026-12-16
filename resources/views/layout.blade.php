@@ -38,6 +38,8 @@ h1,h2,h3{font-family:'Barlow Condensed','Inter',sans-serif}
 .card:hover{box-shadow:0 6px 18px rgba(23,79,51,.12)}
 .s-nuevo{border-top-color:#d69e2e}.s-listo{border-top-color:#3182ce}.s-entregado{border-top-color:#c4cdc6}
 .card.s-entregado{filter:grayscale(1);opacity:.62;box-shadow:none;transition:opacity .15s,filter .15s}
+.more>summary{font-weight:600;color:var(--gd);margin-top:6px}
+.more[open]>summary{margin-bottom:6px}
 .card.s-entregado:hover,.card.s-entregado:focus-within{opacity:1;filter:none}
 .head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
 .head strong{font-size:16px;line-height:1.25}

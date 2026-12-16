@@ -198,7 +198,9 @@
             }
             receipt = s.receipt || 0;
             if (s.sig !== sig && !typing() || force) {
+                const abiertos = [...board.querySelectorAll('details.more[open]')].map(d => d.closest('.card').id);
                 board.innerHTML = await (await fetch('{{ route('panel.board', ['fecha' => $fecha->toDateString()]) }}')).text();
+                abiertos.forEach(id => { const d = document.querySelector('#' + id + ' details.more'); if (d) d.open = true; });
                 sig = s.sig;
             }
             mark(true);
