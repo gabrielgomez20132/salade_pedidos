@@ -421,12 +421,6 @@ function applyTartas() {
     c.classList.toggle('off', !ok); c.setAttribute('aria-disabled', String(!ok));
     const t = c.querySelector('.offtag'); if (t) t.hidden = ok;
   });
-  const n = $('note-tarta');
-  if (n) {
-    const label = iso(d) === SERVER.date ? 'Hoy' : 'El ' + d.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'numeric' });
-    n.textContent = ok ? NOTES.tarta : '🚫 ' + label + ' no hay tartas: se hacen solo martes y jueves. Si querés pedirlas para otro día, cambiá el día en "Mi pedido".';
-    n.classList.toggle('warnnote', !ok);
-  }
 }
 function toggleAddr() {
   const envio = form.delivery_type.value === 'envio';
