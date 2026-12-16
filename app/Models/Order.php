@@ -91,6 +91,12 @@ class Order extends Model
             && $this->items->contains(fn ($i) => str_starts_with($i->name, 'Tarta'));
     }
 
+    /** "Calle 123 · Barrio Norte" para mostrar la direccion completa. */
+    public function fullAddress(): string
+    {
+        return trim($this->address.($this->neighborhood ? ' · Barrio '.$this->neighborhood : ''), ' ·');
+    }
+
     public function displayName(): string
     {
         return $this->customer_name ?: 'Sin nombre';

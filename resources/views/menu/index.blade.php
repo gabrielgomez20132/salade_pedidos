@@ -61,7 +61,7 @@ h2.cat{margin:30px 0 4px;font:700 28px/1.1 'Barlow Condensed',sans-serif;letter-
 .step.s{width:36px;height:36px;font-size:20px;border-radius:9px}
 
 /* Barra del pedido */
-.cartfab{position:fixed;top:calc(var(--tabs-h,64px) + 12px);right:12px;z-index:40;width:48px;height:48px;border-radius:50%;border:0;background:#fff;color:var(--gd);box-shadow:0 4px 14px rgba(0,0,0,.28);display:grid;place-items:center;cursor:pointer;padding:0}
+.cartfab{position:fixed;top:var(--fab-top,150px);right:12px;z-index:40;width:48px;height:48px;border-radius:50%;border:0;background:#fff;color:var(--gd);box-shadow:0 4px 14px rgba(0,0,0,.28);display:grid;place-items:center;cursor:pointer;padding:0}
 .cartfab svg{width:26px;height:26px}
 .cartfab .dot{position:absolute;top:-5px;right:-5px;min-width:22px;height:22px;padding:0 6px;box-sizing:border-box;border-radius:99px;background:#e53935;color:#fff;font:700 12px/22px system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px #fff}
 .cartfab .dot[hidden]{display:none}
@@ -236,6 +236,7 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:26px 16px 10px;
                 <p class="hint" style="margin-top:8px" id="retiroHint">Retirás en {{ $shop['address'] }}.</p>
                 <p class="hint" style="margin-top:8px" id="envioHint" hidden>Se cobra un costo mínimo de envío.</p>
                 <div class="field" id="addrBox" hidden style="margin-top:8px"><label for="address">Dirección de entrega</label><input type="text" id="address" name="address" value="{{ old('address') }}" placeholder="Calle, número, piso/depto" autocomplete="street-address"></div>
+                <div class="field" id="barrioBox" hidden style="margin-top:8px"><label for="neighborhood">Barrio</label><input type="text" id="neighborhood" name="neighborhood" value="{{ old('neighborhood') }}" maxlength="120" placeholder="Ej: Centro, Barrio Norte…" autocomplete="off"></div>
             </div>
 
             <div class="blk">
@@ -429,7 +430,7 @@ function applyTartas() {
 }
 function toggleAddr() {
   const envio = form.delivery_type.value === 'envio';
-  $('addrBox').hidden = !envio; $('address').required = envio;
+  $('addrBox').hidden = !envio; $('barrioBox').hidden = !envio; $('address').required = envio;
   $('envioHint').hidden = !envio; $('retiroHint').hidden = envio;
 }
 function validate() {
@@ -454,9 +455,17 @@ function validate() {
 }
 form.addEventListener('change', () => { toggleAddr(); validate(); });
 form.addEventListener('submit', () => { $('cartField').value = JSON.stringify(cart); });
+// El carrito queda siempre DEBAJO de la barra de categorias: la sigue al bajar y se detiene cuando la barra queda fija arriba
 const tabsBar = document.querySelector('nav.cats');
-const setTabsH = () => document.documentElement.style.setProperty('--tabs-h', (tabsBar ? tabsBar.offsetHeight : 64) + 'px');
-setTabsH(); addEventListener('resize', setTabsH); if (window.ResizeObserver && tabsBar) new ResizeObserver(setTabsH).observe(tabsBar);
+let fabRaf = 0;
+const placeFab = () => {
+  fabRaf = 0;
+  const bottom = tabsBar ? Math.max(0, tabsBar.getBoundingClientRect().bottom) : 64;
+  document.documentElement.style.setProperty('--fab-top', (bottom + 10) + 'px');
+};
+const queueFab = () => { if (!fabRaf) fabRaf = requestAnimationFrame(placeFab); };
+placeFab(); addEventListener('scroll', queueFab, { passive: true }); addEventListener('resize', queueFab);
+if (window.ResizeObserver && tabsBar) new ResizeObserver(queueFab).observe(tabsBar);
 toggleAddr(); render();
 if (SERVER_ERRORS && cart.length) $('dlgCart').showModal();
 </script>

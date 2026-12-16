@@ -8,9 +8,12 @@
 @endphp
 <style>
 .vwrap{max-width:1000px;margin:0 auto;padding:18px 16px 40px}
-.range{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin-bottom:16px}
-.range input{width:auto}
-.range .sp{flex:1}
+.range{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:flex-end;justify-content:space-between;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:16px}
+.rdates{display:flex;gap:10px;align-items:flex-end}
+.rdates label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;font-weight:600;color:#5d6b61}
+.range input[type=date]{width:auto;min-width:0;height:42px;box-sizing:border-box;font-size:16px;-webkit-appearance:none;appearance:none}
+.rdates .btn{height:42px}
+.rquick{display:flex;gap:8px;flex-wrap:wrap}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:14px}
 .kpi{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:14px 16px;position:relative;overflow:hidden}
 .kpi .ic{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;font-size:18px;margin-bottom:8px}
@@ -40,7 +43,7 @@ h2.vt{font-size:24px;font-weight:700;text-transform:uppercase;letter-spacing:.03
 .vempty{text-align:center;padding:36px 16px;color:var(--mut)}
 .vempty .big{font-size:38px;margin-bottom:6px}
 .note{color:var(--mut);font-size:12.5px;margin-top:18px}
-@media(max-width:560px){.kpis{grid-template-columns:1fr 1fr}.kpi.main{grid-column:1/-1}.kpi.main strong{font-size:40px}.kpi strong{font-size:24px}.vtable th,.vtable td{padding:9px 8px;font-size:13px}.hm{display:none}.range{gap:6px}}
+@media(max-width:560px){.kpis{grid-template-columns:1fr 1fr}.kpi.main{grid-column:1/-1}.kpi.main strong{font-size:40px}.kpi strong{font-size:24px}.vtable th,.vtable td{padding:9px 8px;font-size:13px}.hm{display:none}.range{display:block;padding:12px}.rdates{display:grid;grid-template-columns:1fr 1fr;gap:10px}.rdates label{min-width:0}.range input[type=date]{width:100%}.rdates .btn{grid-column:1/-1;width:100%;height:46px;font-size:16px}.rquick{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.rquick a{text-align:center;padding:11px 8px;font-size:14px}}
 </style>
 
 <header class="top">
@@ -52,14 +55,17 @@ h2.vt{font-size:24px;font-weight:700;text-transform:uppercase;letter-spacing:.03
 
 <div class="vwrap">
     <form method="get" action="{{ route('sales') }}" class="range">
-        <span>Del</span><input type="date" name="desde" value="{{ $desde->toDateString() }}">
-        <span>al</span><input type="date" name="hasta" value="{{ $hasta->toDateString() }}">
-        <button class="btn">Ver</button>
-        <span class="sp"></span>
-        <a class="btn ghost sm" style="text-decoration:none" href="{{ route('sales', ['desde' => today()->toDateString(), 'hasta' => today()->toDateString()]) }}">Hoy</a>
-        <a class="btn ghost sm" style="text-decoration:none" href="{{ route('sales', ['desde' => today()->startOfWeek()->toDateString(), 'hasta' => today()->toDateString()]) }}">Esta semana</a>
-        <a class="btn ghost sm" style="text-decoration:none" href="{{ route('sales', ['desde' => today()->startOfMonth()->toDateString(), 'hasta' => today()->toDateString()]) }}">Este mes</a>
-        <a class="btn ghost sm" style="text-decoration:none" href="{{ route('sales', ['desde' => today()->subMonthNoOverflow()->startOfMonth()->toDateString(), 'hasta' => today()->subMonthNoOverflow()->endOfMonth()->toDateString()]) }}">Mes anterior</a>
+        <div class="rdates">
+            <label>Desde<input type="date" name="desde" value="{{ $desde->toDateString() }}"></label>
+            <label>Hasta<input type="date" name="hasta" value="{{ $hasta->toDateString() }}"></label>
+            <button class="btn">Ver</button>
+        </div>
+        <div class="rquick">
+            <a class="btn ghost sm" style="text-decoration:none" href="{{ route('sales', ['desde' => today()->toDateString(), 'hasta' => today()->toDateString()]) }}">Hoy</a>
+            <a class="btn ghost sm" style="text-decoration:none" href="{{ route('sales', ['desde' => today()->startOfWeek()->toDateString(), 'hasta' => today()->toDateString()]) }}">Esta semana</a>
+            <a class="btn ghost sm" style="text-decoration:none" href="{{ route('sales', ['desde' => today()->startOfMonth()->toDateString(), 'hasta' => today()->toDateString()]) }}">Este mes</a>
+            <a class="btn ghost sm" style="text-decoration:none" href="{{ route('sales', ['desde' => today()->subMonthNoOverflow()->startOfMonth()->toDateString(), 'hasta' => today()->subMonthNoOverflow()->endOfMonth()->toDateString()]) }}">Mes anterior</a>
+        </div>
     </form>
 
     <div class="kpis">

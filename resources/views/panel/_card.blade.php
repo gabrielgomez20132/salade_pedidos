@@ -33,7 +33,7 @@
     </div>
 
     @if ($order->address)
-        <div class="meta">📍 {{ $order->address }}</div>
+        <div class="meta">📍 {{ $order->address }}@if ($order->neighborhood) · <strong>Barrio {{ $order->neighborhood }}</strong>@endif</div>
     @endif
     @if ($order->notes)
         <div class="meta">📝 {{ $order->notes }}</div>
@@ -108,6 +108,7 @@
                 <input type="time" name="scheduled_time" value="{{ $order->scheduled_time }}">
             </div>
             <input name="address" value="{{ $order->address }}" placeholder="Dirección">
+            <input name="neighborhood" value="{{ $order->neighborhood }}" placeholder="Barrio">
             <textarea name="notes" rows="2" placeholder="Notas internas">{{ $order->notes }}</textarea>
             <label><input type="checkbox" name="paid" value="1" style="width:auto" @checked($order->paid)> Pagado</label>
             <button class="btn sm">Guardar</button>

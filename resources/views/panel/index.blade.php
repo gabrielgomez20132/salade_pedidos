@@ -45,6 +45,7 @@
                 </select>
                 <input type="time" name="scheduled_time" value="{{ old('scheduled_time') }}" title="Horario">
                 <input name="address" value="{{ old('address') }}" placeholder="Dirección (si es envío)">
+                <input name="neighborhood" value="{{ old('neighborhood') }}" placeholder="Barrio (si es envío)">
                 <input type="date" name="delivery_date" value="{{ old('delivery_date', $fecha->toDateString()) }}" title="Fecha del pedido">
             </div>
             <p><button class="btn">Guardar pedido</button></p>

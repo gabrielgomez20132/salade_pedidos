@@ -174,4 +174,15 @@ class CartaTest extends TestCase
         $this->assertSame(1, $jue->items()->count());
         \Illuminate\Support\Carbon::setTestNow();
     }
+
+    public function test_barrio_se_guarda_en_envio_y_se_muestra_en_gracias_y_whatsapp(): void
+    {
+        $o = \App\Models\Order::create(['customer_name' => 'Ana', 'delivery_type' => 'envio', 'address' => 'Calle 1', 'neighborhood' => 'Centro',
+            'scheduled_time' => '13:00', 'delivery_date' => now()->toDateString(), 'source' => 'web']);
+        $this->assertSame('Calle 1 · Barrio Centro', $o->fullAddress());
+        $url = \Illuminate\Support\Facades\URL::signedRoute('gracias', ['order' => $o->id]);
+        $this->get($url)->assertOk()->assertSee('Calle 1 · Barrio Centro');
+
+        $this->withSession(['panel_ok' => true])->getJson(route('panel.search', ['q' => 'centro']))->assertJsonPath('results.0.id', $o->id);
+    }
 }

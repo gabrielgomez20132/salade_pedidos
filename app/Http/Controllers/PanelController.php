@@ -127,6 +127,7 @@ class PanelController extends Controller
                     $w->where('customer_name', 'like', $like)
                       ->orWhere('phone', 'like', $like)
                       ->orWhere('address', 'like', $like)
+                      ->orWhere('neighborhood', 'like', $like)
                       ->orWhere('notes', 'like', $like)
                       ->orWhere('raw_text', 'like', $like)
                       ->orWhereHas('items', fn ($i) => $i->where('name', 'like', $like)->orWhere('notes', 'like', $like));
@@ -233,6 +234,7 @@ class PanelController extends Controller
             'phone' => 'nullable|string|max:40',
             'delivery_type' => ['nullable', Rule::in(['retiro', 'envio'])],
             'address' => 'nullable|string|max:500',
+            'neighborhood' => 'nullable|string|max:120',
             'scheduled_time' => ['nullable', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
             'delivery_date' => 'nullable|date',
             'raw_text' => 'nullable|string|max:5000',
@@ -247,6 +249,7 @@ class PanelController extends Controller
             'phone' => $data['phone'] ?? null,
             'delivery_type' => $data['delivery_type'] ?? $p['delivery_type'],
             'address' => $data['address'] ?? null,
+            'neighborhood' => $data['neighborhood'] ?? null,
             'scheduled_time' => $data['scheduled_time'] ?? $p['time'],
             'delivery_date' => $data['delivery_date'] ?? today()->toDateString(),
             'raw_text' => $data['raw_text'] ?? null,
@@ -289,6 +292,7 @@ class PanelController extends Controller
             'phone' => 'nullable|string|max:40',
             'delivery_type' => ['nullable', Rule::in(['retiro', 'envio'])],
             'address' => 'nullable|string|max:500',
+            'neighborhood' => 'nullable|string|max:120',
             'scheduled_time' => ['nullable', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
             'notes' => 'nullable|string|max:1000',
         ]);

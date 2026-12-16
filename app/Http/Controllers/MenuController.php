@@ -60,6 +60,7 @@ class MenuController extends Controller
             'phone' => 'required|string|max:40',
             'delivery_type' => ['required', Rule::in(['retiro', 'envio'])],
             'address' => 'required_if:delivery_type,envio|nullable|string|max:500',
+            'neighborhood' => 'nullable|string|max:120',
             'delivery_date' => 'required|date|after_or_equal:today',
             'scheduled_time' => ['required', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
             'notes' => 'nullable|string|max:500',
@@ -135,6 +136,7 @@ class MenuController extends Controller
                 'phone' => $data['phone'],
                 'delivery_type' => $data['delivery_type'],
                 'address' => $data['delivery_type'] === 'envio' ? $data['address'] : null,
+                'neighborhood' => $data['delivery_type'] === 'envio' ? (trim((string) ($data['neighborhood'] ?? '')) ?: null) : null,
                 'scheduled_time' => $data['scheduled_time'],
                 'delivery_date' => $date->toDateString(),
                 'notes' => $data['notes'] ?? null,
@@ -158,7 +160,7 @@ class MenuController extends Controller
             $text .= "• {$i->quantity}x {$i->name}".($i->notes ? " ({$i->notes})" : '')."\n";
         }
         $text .= 'Total: $ '.number_format($order->total(), 0, ',', '.')."\n"
-            .($order->delivery_type === 'envio' ? "Envío a: {$order->address}" : 'Retiro por el local')."\n"
+            .($order->delivery_type === 'envio' ? 'Envío a: '.$order->fullAddress() : 'Retiro por el local')."\n"
             .'Día y hora: '.$order->delivery_date->format('d/m').' '.$order->scheduled_time." hs\n"
             ."A nombre de: {$order->customer_name}";
         if ($order->notes) {
