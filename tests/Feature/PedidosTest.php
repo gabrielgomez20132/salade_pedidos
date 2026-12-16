@@ -266,11 +266,11 @@ class PedidosTest extends TestCase
         $panel->get(route('panel'))->assertSee('Falta comprobante');
 
         $o->update(['receipt_path' => 'comprobantes/x.jpg', 'receipt_at' => now()]);
-        $panel->get(route('panel'))->assertSee('Comprobante ✔');
+        $panel->get(route('panel'))->assertSee('🔍 Comprobante')->assertDontSee('Falta comprobante');
 
         $panel->post(route('orders.paid', $o))->assertRedirect();
         $this->assertTrue($o->fresh()->paid);
-        $panel->get(route('panel'))->assertSee('Pagado')->assertDontSee('Comprobante ✔');
+        $panel->get(route('panel'))->assertSee('Pagado')->assertSee('🔍 Comprobante');
     }
 
     public function test_estado_informa_el_ultimo_comprobante_para_avisar(): void
