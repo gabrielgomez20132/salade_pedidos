@@ -354,4 +354,20 @@ class PedidosTest extends TestCase
         $a->update(['done' => true]); $b->update(['done' => true]);
         $cocina->get($url)->assertOk()->assertDontSee('Tildá todos los platos para habilitarlo');
     }
+
+    public function test_entregados_el_ultimo_entregado_queda_arriba(): void
+    {
+        $mk = fn (string $n) => Order::create(['customer_name' => $n, 'status' => 'listo', 'scheduled_time' => '13:00',
+            'delivery_date' => now()->toDateString(), 'source' => 'manual']);
+        $uno = $mk('Primero Entregado'); $dos = $mk('Segundo Entregado');
+        $panel = $this->withSession(['panel_ok' => true]);
+
+        \Illuminate\Support\Carbon::setTestNow(now()->setTime(12, 0));
+        $panel->post(route('orders.status', $dos), ['status' => 'entregado']);   // se entrega primero aunque tenga id mayor
+        \Illuminate\Support\Carbon::setTestNow(now()->setTime(12, 30));
+        $panel->post(route('orders.status', $uno), ['status' => 'entregado']);   // se entrega despues: va arriba
+
+        $panel->get(route('panel'))->assertSeeInOrder(['Primero Entregado', 'Segundo Entregado']);
+        \Illuminate\Support\Carbon::setTestNow();
+    }
 }

@@ -36,7 +36,9 @@ h1,h2,h3{font-family:'Barlow Condensed','Inter',sans-serif}
 /* ---- tarjeta de pedido ---- */
 .card{background:var(--paper);border:1px solid var(--line);border-top:5px solid var(--g);border-radius:14px;padding:16px;margin-bottom:14px;box-shadow:0 1px 3px rgba(23,79,51,.08);transition:box-shadow .15s}
 .card:hover{box-shadow:0 6px 18px rgba(23,79,51,.12)}
-.s-nuevo{border-top-color:#d69e2e}.s-listo{border-top-color:#3182ce}.s-entregado{border-top-color:#9bb09f;opacity:.8}
+.s-nuevo{border-top-color:#d69e2e}.s-listo{border-top-color:#3182ce}.s-entregado{border-top-color:#c4cdc6}
+.card.s-entregado{filter:grayscale(1);opacity:.62;box-shadow:none;transition:opacity .15s,filter .15s}
+.card.s-entregado:hover,.card.s-entregado:focus-within{opacity:1;filter:none}
 .head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
 .head strong{font-size:16px;line-height:1.25}
 .time{background:var(--tx);color:#fff;border-radius:9px;padding:3px 11px;font-weight:700;font-size:17px;white-space:nowrap;font-variant-numeric:tabular-nums}

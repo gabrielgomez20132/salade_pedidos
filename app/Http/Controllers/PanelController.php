@@ -216,6 +216,10 @@ class PanelController extends Controller
         foreach (array_keys($columns) as $k) {
             $grouped[$k] ??= collect();
         }
+        // Entregados: el que se entregó último queda arriba y los anteriores van bajando
+        $grouped['entregado'] = $grouped['entregado']
+            ->sortByDesc(fn ($o) => [$o->delivered_at?->timestamp ?? 0, $o->id])
+            ->values();
 
         return [
             'columns' => $columns,
