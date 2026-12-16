@@ -71,6 +71,20 @@ class CartaTest extends TestCase
         $this->get("/gracias/{$id}")->assertForbidden();
     }
 
+    public function test_gracias_orden_de_secciones_y_mensaje_final_una_sola_vez(): void
+    {
+        $res = $this->post('/pedido', $this->payload([['pid' => $this->id('Ensalada Queen'), 'qty' => 1]]));
+        $html = $this->get($res->headers->get('Location'))->assertOk()->getContent();
+
+        // el agradecimiento aparece una sola vez
+        $this->assertSame(1, substr_count($html, 'Muchas gracias por elegir'));
+        // orden: total -> pago por transferencia -> ultimo paso
+        $this->assertTrue(strpos($html, 'Total') < strpos($html, 'Pago por transferencia'));
+        $this->assertTrue(strpos($html, 'Pago por transferencia') < strpos($html, 'Último paso'));
+        // alias con boton para copiar
+        $this->assertSame(1, substr_count($html, 'id="copyAlias"'));
+    }
+
     public function test_envio_exige_direccion(): void
     {
         $this->post('/pedido', $this->payload([['pid' => $this->id('Ensalada Queen'), 'qty' => 1]], ['delivery_type' => 'envio']))

@@ -102,8 +102,6 @@ h2{margin:0 0 6px;font-size:20px}
             <div class="alert">Tu pedido ya quedó registrado. (El comercio todavía no configuró su número de WhatsApp.)</div>
         @endif
         <p style="margin:10px 0 0;color:#5d6b61;font-size:14px">¡Muchas gracias por elegir Salade Gourmet!</p>
-    
-        <p style="margin:10px 0 0;color:#5d6b61;font-size:14px">¡Muchas gracias por elegir Salade Gourmet!</p>
     </div>
 
     <a href="{{ route('menu') }}" style="display:block;text-align:center;color:#174f33;margin:14px 0">Volver a la carta</a>
