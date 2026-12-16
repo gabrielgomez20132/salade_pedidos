@@ -262,14 +262,21 @@ class PanelController extends Controller
             $result = $this->createItems($order, $data['raw_text'], freeText: false);
             $fromMessage = $result['matched'] > 0;
         } else {
-            $result = ['matched' => 0, 'free' => []];
+            $result = ['matched' => 0, 'free' => [], 'blocked' => []];
         }
 
         $flash = back()->with('ok', 'Pedido #'.$order->id.' cargado');
+        $warn = [];
         if ($fromMessage) {
-            $flash->with('warn', 'Leí '.$result['matched'].' ítem(s) del mensaje del cliente: revisalos en el pedido.');
+            $warn[] = 'Leí '.$result['matched'].' ítem(s) del mensaje del cliente: revisalos en el pedido.';
         } elseif ($result['free']) {
-            $flash->with('warn', 'No encontré en la carta: '.implode(', ', $result['free']).' (quedaron sin precio).');
+            $warn[] = 'No encontré en la carta: '.implode(', ', $result['free']).' (quedaron sin precio).';
+        }
+        if ($result['blocked']) {
+            $warn[] = 'No cargué '.implode(', ', $result['blocked']).': las tartas se hacen solo martes y jueves.';
+        }
+        if ($warn) {
+            $flash->with('warn', implode(' ', $warn));
         }
 
         return $flash;
@@ -310,8 +317,15 @@ class PanelController extends Controller
         $this->reopenIfNeeded($order);
 
         $back = back();
+        $warn = [];
         if ($result['free']) {
-            $back->with('warn', 'No encontré en la carta: '.implode(', ', $result['free']).' (quedaron sin precio).');
+            $warn[] = 'No encontré en la carta: '.implode(', ', $result['free']).' (quedaron sin precio).';
+        }
+        if ($result['blocked']) {
+            $warn[] = 'No cargué '.implode(', ', $result['blocked']).': las tartas se hacen solo martes y jueves.';
+        }
+        if ($warn) {
+            $back->with('warn', implode(' ', $warn));
         }
 
         return $back;
@@ -326,6 +340,9 @@ class PanelController extends Controller
             'notes' => 'nullable|string|max:255',
         ]);
         $product = Product::findOrFail($data['product_id']);
+        if ($product->category === 'tarta' && ! Order::tartaDay($order->delivery_date)) {
+            return back()->with('warn', 'Las tartas se hacen solo martes y jueves: este pedido es para el '.$order->delivery_date->format('d/m').'.');
+        }
         $order->items()->create([
             'product_id' => $product->id,
             'name' => $product->name,
@@ -387,6 +404,7 @@ class PanelController extends Controller
         $matcher = new ProductMatcher(Product::where('active', true)->get());
         $matched = 0;
         $free = [];
+        $blocked = [];
 
         foreach (preg_split('/\r\n|\r|\n/', $text) as $line) {
             $line = trim($line);
@@ -401,6 +419,10 @@ class PanelController extends Controller
                     ? mb_substr($scan['rest'], 0, 255) : null;
                 foreach ($scan['hits'] as $hit) {
                     $p = $hit['product'];
+                    if ($p->category === 'tarta' && ! Order::tartaDay($order->delivery_date)) {
+                        $blocked[] = $p->name;   // no se hacen ese dia
+                        continue;
+                    }
                     $order->items()->create([
                         'product_id' => $p->id,
                         'name' => $p->name,
@@ -421,7 +443,7 @@ class PanelController extends Controller
         }
         $order->touch();
 
-        return ['matched' => $matched, 'free' => $free];
+        return ['matched' => $matched, 'free' => $free, 'blocked' => array_values(array_unique($blocked))];
     }
 
     // ---------- Carta y precios ----------

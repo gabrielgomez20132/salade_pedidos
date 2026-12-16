@@ -31,6 +31,7 @@ class PedidosTest extends TestCase
 
     public function test_pedido_se_completa_leyendo_el_mensaje_pegado(): void
     {
+        \Illuminate\Support\Carbon::setTestNow('2026-12-15 09:00:00');   // martes: ese dia si hay tartas
         $this->login();
         $this->post('/pedidos', [
             'raw_text' => "Hola!\nNombre: juan pérez\nPara retirar a las 13:30",
@@ -49,6 +50,7 @@ class PedidosTest extends TestCase
         $this->assertSame(7200, $order->items[0]->unit_price);
         $this->assertSame('Tarta Choclo', $order->items[1]->name);
         $this->assertSame(2 * 7200 + 6800, $order->total());
+        \Illuminate\Support\Carbon::setTestNow();
     }
 
     public function test_sin_items_escritos_lee_la_carta_del_mensaje(): void

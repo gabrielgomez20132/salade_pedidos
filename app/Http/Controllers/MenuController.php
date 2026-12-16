@@ -48,6 +48,8 @@ class MenuController extends Controller
             'categories' => $categories,
             'times' => $this->timeSlots(),
             'shop' => config('salade'),
+            'serverDate' => now()->toDateString(),
+            'serverMinutes' => now()->hour * 60 + now()->minute,
         ]);
     }
 

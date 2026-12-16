@@ -150,4 +150,28 @@ class CartaTest extends TestCase
 
         Carbon::setTestNow();
     }
+
+    public function test_tartas_deshabilitadas_fuera_de_martes_y_jueves_en_carta_y_panel(): void
+    {
+        $this->seed(\Database\Seeders\ProductSeeder::class);
+        $tarta = \App\Models\Product::where('category', 'tarta')->first();
+
+        // Carta: el servidor informa su fecha (la carta deshabilita las tartas segun el dia elegido)
+        \Illuminate\Support\Carbon::setTestNow('2026-12-16 10:00:00');   // miercoles
+        $this->get('/')->assertOk()->assertSee('const SERVER = { date: \'2026-12-16\'', false);
+
+        // Panel: miercoles no se pueden agregar tartas; jueves si
+        $mk = fn (string $d) => \App\Models\Order::create(['customer_name' => 'Ana', 'delivery_date' => $d, 'source' => 'manual']);
+        $panel = $this->withSession(['panel_ok' => true]);
+        $mie = $mk('2026-12-16');
+        $panel->post(route('orders.product', $mie), ['product_id' => $tarta->id, 'qty' => 1])->assertSessionHas('warn');
+        $this->assertSame(0, $mie->items()->count());
+        $panel->post(route('orders.items', $mie), ['items' => '1 tarta de choclo'])->assertSessionHas('warn');
+        $this->assertSame(0, $mie->items()->count());
+
+        $jue = $mk('2026-12-17');
+        $panel->post(route('orders.product', $jue), ['product_id' => $tarta->id, 'qty' => 1])->assertSessionMissing('warn');
+        $this->assertSame(1, $jue->items()->count());
+        \Illuminate\Support\Carbon::setTestNow();
+    }
 }

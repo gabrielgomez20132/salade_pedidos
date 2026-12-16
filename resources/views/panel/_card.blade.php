@@ -66,7 +66,8 @@
                 @foreach ($products as $cat => $list)
                     <optgroup label="{{ \App\Models\Product::CATEGORIES[$cat] ?? $cat }}">
                         @foreach ($list as $prod)
-                            <option value="{{ $prod->id }}">{{ $prod->name }} — ${{ number_format($prod->price, 0, ',', '.') }}</option>
+                            @php $noTarta = $prod->category === 'tarta' && ! \App\Models\Order::tartaDay($order->delivery_date); @endphp
+                            <option value="{{ $prod->id }}" @disabled($noTarta)>{{ $prod->name }} — ${{ number_format($prod->price, 0, ',', '.') }}{{ $noTarta ? ' (solo mar y jue)' : '' }}</option>
                         @endforeach
                     </optgroup>
                 @endforeach

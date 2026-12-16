@@ -77,6 +77,12 @@ class Order extends Model
         return (int) $this->items->sum(fn ($i) => $i->quantity * $i->unit_price);
     }
 
+    /** Las tartas se hacen solo martes y jueves. */
+    public static function tartaDay($date): bool
+    {
+        return $date !== null && in_array(\Illuminate\Support\Carbon::parse($date)->dayOfWeek, [2, 4], true);
+    }
+
     /** ¿Tiene tartas y la fecha no es martes ni jueves? */
     public function tartaDayWarning(): bool
     {

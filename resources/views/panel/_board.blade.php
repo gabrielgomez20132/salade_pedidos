@@ -3,15 +3,6 @@
     <span class="chip ok">Cobrado: <strong>$ {{ number_format($money['paid'], 0, ',', '.') }}</strong></span>
     <span class="chip" style="background:#fff3cd">Por cobrar: <strong>$ {{ number_format($money['pending'], 0, ',', '.') }}</strong></span>
 </div>
-@if (count($summary))
-    <div class="chips">
-        @foreach ($summary as $row)
-            <span class="chip {{ $row['done'] >= $row['total'] ? 'ok' : '' }}">
-                {{ $row['name'] }}: <strong>{{ $row['done'] }}/{{ $row['total'] }}</strong> salieron
-            </span>
-        @endforeach
-    </div>
-@endif
 
 <div class="cols">
 @foreach ($columns as $key => $label)

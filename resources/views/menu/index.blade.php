@@ -61,13 +61,16 @@ h2.cat{margin:30px 0 4px;font:700 28px/1.1 'Barlow Condensed',sans-serif;letter-
 .step.s{width:36px;height:36px;font-size:20px;border-radius:9px}
 
 /* Barra del pedido */
-.cartfab{position:fixed;top:10px;right:12px;z-index:40;width:48px;height:48px;border-radius:50%;border:0;background:#fff;color:var(--gd);box-shadow:0 4px 14px rgba(0,0,0,.28);display:grid;place-items:center;cursor:pointer;padding:0}
+.cartfab{position:fixed;top:calc(var(--tabs-h,64px) + 12px);right:12px;z-index:40;width:48px;height:48px;border-radius:50%;border:0;background:#fff;color:var(--gd);box-shadow:0 4px 14px rgba(0,0,0,.28);display:grid;place-items:center;cursor:pointer;padding:0}
 .cartfab svg{width:26px;height:26px}
 .cartfab .dot{position:absolute;top:-5px;right:-5px;min-width:22px;height:22px;padding:0 6px;box-sizing:border-box;border-radius:99px;background:#e53935;color:#fff;font:700 12px/22px system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px #fff}
 .cartfab .dot[hidden]{display:none}
+.card.off{opacity:.55;filter:grayscale(.7);cursor:not-allowed}
+.card.off .pill{background:#b9c2bb}
+.offtag{display:inline-block;margin-top:3px;font-size:12px;font-weight:700;color:#a12626}
+.catnote.warnnote{background:#fdecec;color:#8c1d1d}
 .cartfab.bump{animation:fabbump .5s}
 @keyframes fabbump{0%{transform:scale(1)}30%{transform:scale(1.3)}60%{transform:scale(.92)}100%{transform:scale(1)}}
-nav.cats .in{padding-right:70px}
 .cartbar{position:fixed;left:0;right:0;bottom:0;z-index:30;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 40%)}
 .cartbar .btn{display:flex;justify-content:space-between;align-items:center;width:100%;max-width:560px;margin:0 auto;min-height:54px;box-shadow:0 6px 18px rgba(23,79,51,.35)}
 .badge{background:#fff;color:var(--gd);border-radius:99px;min-width:26px;padding:1px 8px;font-size:14px;text-align:center;margin-right:10px}
@@ -265,6 +268,9 @@ const DATA = {{ \Illuminate\Support\Js::from($categories) }};
 const LEAD = {{ (int) config('salade.lead_minutes') }};
 const SERVER_ERRORS = {{ $errors->any() ? 'true' : 'false' }};
 const TARTA_DAYS = [2, 4]; // martes y jueves
+// Fecha y hora del SERVIDOR (no la del celular del cliente)
+const SERVER = { date: '{{ $serverDate }}', minutes: {{ (int) $serverMinutes }}, at: Date.now() };
+const serverMinutes = () => Math.min(1439, SERVER.minutes + Math.floor((Date.now() - SERVER.at) / 60000));
 const money = n => '$ ' + Number(n).toLocaleString('es-AR');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $ = id => document.getElementById(id);
@@ -292,15 +298,15 @@ const NOTES = {
 $('menu').innerHTML = DATA.map(c => `
   <section aria-labelledby="h-${c.key}">
     <h2 class="cat" id="cat-${c.key}"><span id="h-${c.key}">${esc(c.label)}</span></h2>
-    ${NOTES[c.key] ? `<p class="catnote">${esc(NOTES[c.key])}</p>` : ''}
+    ${NOTES[c.key] ? `<p class="catnote" id="note-${c.key}">${esc(NOTES[c.key])}</p>` : ''}
     <div class="grid">
     ${c.products.map(p => {
       const ing = p.tarta ? '' : (p.ingredients.length
         ? p.ingredients.join(', ') + (p.choices.length ? ' · ' + p.choices.map(g => g.options.join(' o ')).join(' · ') : '')
         : (p.desc || ''));
       return `
-      <button type="button" class="card" data-add="${p.id}" aria-label="Elegir ${esc(p.name)}, ${money(p.price)}">
-        ${p.image ? `<span class="thumb"><img src="${esc(p.image)}" alt="" loading="lazy"></span>` : ''}<span class="body"><span class="name">${esc(p.name.replace(/^(Ensalada|Caliente) /, ''))}</span>${ing ? `<span class="ing">${esc(ing)}</span>` : ''}</span>
+      <button type="button" class="card" data-add="${p.id}" ${p.tarta ? 'data-tarta="1"' : ''} aria-label="Elegir ${esc(p.name)}, ${money(p.price)}">
+        ${p.image ? `<span class="thumb"><img src="${esc(p.image)}" alt="" loading="lazy"></span>` : ''}<span class="body"><span class="name">${esc(p.name.replace(/^(Ensalada|Caliente) /, ''))}</span>${p.tarta ? '<span class="offtag" hidden>No disponible este día</span>' : ''}${ing ? `<span class="ing">${esc(ing)}</span>` : ''}</span>
         <span class="side"><span class="price">${money(p.price)}</span><span class="pill" aria-hidden="true">+</span></span>
       </button>`;
     }).join('')}
@@ -327,6 +333,7 @@ const updAdd = () => { $('qVal').textContent = qty; $('pAdd').textContent = 'Agr
 
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-add]'); if (!b) return;
+  if (b.classList.contains('off')) { toast('Las tartas se hacen solo martes y jueves'); return; }
   const p = products[b.dataset.add]; current = p; qty = 1;
   $('pName').textContent = p.name;
   $('pDesc').textContent = (p.tarta ? 'Viene con ensalada de base. Solo martes y jueves. ' : (p.desc ? p.desc + ' ' : '')) + money(p.price);
@@ -402,10 +409,24 @@ const form = $('orderForm'), dateEl = $('delivery_date');
 const localDate = s => new Date(s + 'T12:00:00');
 const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
-const today = new Date(); today.setHours(12, 0, 0, 0);
-dateEl.min = iso(today);
+const today = localDate(SERVER.date);
+dateEl.min = SERVER.date;
 if (!dateEl.value) { const d = new Date(today); while ([0, 6].includes(d.getDay())) d.setDate(d.getDate() + 1); dateEl.value = iso(d); }
 
+// Tartas: solo se pueden pedir los martes y jueves del día elegido (por defecto, hoy según el servidor)
+function applyTartas() {
+  const d = dateEl.value ? localDate(dateEl.value) : today, ok = TARTA_DAYS.includes(d.getDay());
+  document.querySelectorAll('.card[data-tarta]').forEach(c => {
+    c.classList.toggle('off', !ok); c.setAttribute('aria-disabled', String(!ok));
+    const t = c.querySelector('.offtag'); if (t) t.hidden = ok;
+  });
+  const n = $('note-tarta');
+  if (n) {
+    const label = iso(d) === SERVER.date ? 'Hoy' : 'El ' + d.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'numeric' });
+    n.textContent = ok ? NOTES.tarta : '🚫 ' + label + ' no hay tartas: se hacen solo martes y jueves. Si querés pedirlas para otro día, cambiá el día en "Mi pedido".';
+    n.classList.toggle('warnnote', !ok);
+  }
+}
 function toggleAddr() {
   const envio = form.delivery_type.value === 'envio';
   $('addrBox').hidden = !envio; $('address').required = envio;
@@ -416,8 +437,8 @@ function validate() {
   if (d && [0, 6].includes(d.getDay())) msgs.push('Atendemos de lunes a viernes: elegí otro día.');
   if (d && cart.some(l => products[l.pid].tarta) && !TARTA_DAYS.includes(d.getDay())) msgs.push('Las tartas se hacen solo martes y jueves: cambiá el día o quitalas del pedido.');
   // Horarios del mismo día: deshabilitar los que ya pasaron o no llegan con la anticipación mínima
-  const sel = $('scheduled_time'), now = new Date(), isToday = d && iso(d) === iso(now);
-  const limit = now.getHours() * 60 + now.getMinutes() + LEAD;
+  const sel = $('scheduled_time'), isToday = d && iso(d) === SERVER.date;
+  const limit = serverMinutes() + LEAD;
   let firstOk = null;
   [...sel.options].forEach(o => {
     const [h, m] = o.value.split(':').map(Number);
@@ -426,12 +447,16 @@ function validate() {
   });
   if (sel.selectedOptions[0] && sel.selectedOptions[0].disabled && firstOk) sel.value = firstOk.value;
   if (isToday && !firstOk) msgs.push('Por hoy ya no tomamos pedidos: elegí otro día.');
+  applyTartas();
   const w = $('cWarn'); w.hidden = !msgs.length; w.innerHTML = msgs.map(esc).join('<br>');
   $('submitBtn').disabled = !cart.length || msgs.length > 0;
   $('submitBtn').textContent = cart.length ? 'Confirmar pedido · ' + money(total()) : 'Confirmar pedido';
 }
 form.addEventListener('change', () => { toggleAddr(); validate(); });
 form.addEventListener('submit', () => { $('cartField').value = JSON.stringify(cart); });
+const tabsBar = document.querySelector('nav.cats');
+const setTabsH = () => document.documentElement.style.setProperty('--tabs-h', (tabsBar ? tabsBar.offsetHeight : 64) + 'px');
+setTabsH(); addEventListener('resize', setTabsH); if (window.ResizeObserver && tabsBar) new ResizeObserver(setTabsH).observe(tabsBar);
 toggleAddr(); render();
 if (SERVER_ERRORS && cart.length) $('dlgCart').showModal();
 </script>
