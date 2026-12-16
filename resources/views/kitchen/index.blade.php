@@ -51,6 +51,9 @@
 <script>
 (function () {
     const board = document.getElementById('board'), alerts = document.getElementById('alerts'), btn = document.getElementById('soundBtn');
+    // Avisos de la cocina apagados por ahora (mensaje, sonido y titulo parpadeante). Cambiar a true para volver a activarlos.
+    const AVISOS = false;
+    if (!AVISOS) btn.style.display = 'none';
     const baseTitle = document.title; let ctx = null, orders = null, sig = null, flash = null;
 
     function unlock() {
@@ -82,7 +85,7 @@
     async function poll(force) {
         try {
             const s = await (await fetch('{{ route('panel.estado') }}', {headers: {'Accept': 'application/json'}})).json();
-            if (orders !== null && s.orders > orders) { beep(); alertBox('🛎 <strong>Pedido nuevo:</strong> ' + esc(s.order_who || '')); }
+            if (AVISOS && orders !== null && s.orders > orders) { beep(); alertBox('🛎 <strong>Pedido nuevo:</strong> ' + esc(s.order_who || '')); }
             orders = s.orders;
             if ((sig !== null && s.sig !== sig) || force) board.innerHTML = await (await fetch('{{ route('kitchen.board') }}')).text();
             sig = s.sig;
