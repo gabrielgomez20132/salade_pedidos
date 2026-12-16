@@ -29,7 +29,9 @@ class PanelController extends Controller
         $request->session()->regenerate();
         $request->session()->put('panel_ok', true);
 
-        return redirect()->route('panel');
+        $to = $request->session()->pull('after_login');
+
+        return ($to && str_starts_with($to, '/') && ! str_starts_with($to, '//')) ? redirect($to) : redirect()->route('panel');
     }
 
     public function logout(Request $request): RedirectResponse
@@ -63,6 +65,36 @@ class PanelController extends Controller
             'receipt_who' => $last ? '#'.$last->id.' · '.$last->displayName() : null,
             'receipt_id' => $last?->id,
         ]);
+    }
+
+    // ---------- Pantalla de cocina (URL privada, misma clave) ----------
+    private function kitchenData(Request $request): array
+    {
+        $d = $this->boardData($request);
+        $byTime = fn ($o) => ($o->scheduled_time ?? '99:99').sprintf('%08d', $o->id);
+        // La cocina solo ve los pedidos que estan "En cocina" (los que se pasaron a cocina desde el panel)
+        $todo = collect($d['orders']['preparando'] ?? [])->sortBy($byTime)->values();
+
+        $summary = [];
+        foreach ($todo->flatMap->items as $item) {
+            $key = mb_strtolower(trim($item->name));
+            $summary[$key]['name'] ??= $item->name;
+            $summary[$key]['total'] = ($summary[$key]['total'] ?? 0) + $item->quantity;
+            $summary[$key]['done'] = ($summary[$key]['done'] ?? 0) + ($item->done ? $item->quantity : 0);
+        }
+        ksort($summary);
+
+        return ['todo' => $todo, 'summary' => $summary];
+    }
+
+    public function kitchen(Request $request)
+    {
+        return response()->view('kitchen.index', $this->kitchenData($request))->header('X-Robots-Tag', 'noindex, nofollow');
+    }
+
+    public function kitchenBoard(Request $request)
+    {
+        return view('kitchen._board', $this->kitchenData($request));
     }
 
     /** Busqueda libre en todos los pedidos (de cualquier fecha): nombre, telefono, #id, direccion, notas, platos, fecha dd/mm. */
@@ -175,7 +207,7 @@ class PanelController extends Controller
         $money['pending'] = $money['total'] - $money['paid'];
 
         $grouped = $orders
-            ->sortBy(fn ($o) => ($o->scheduled_time ?? '99:99').sprintf('%08d', $o->id))
+            ->sortByDesc('id')   // el pedido más nuevo arriba
             ->groupBy('status');
         $columns = collect(Order::STATUSES)->except('cancelado')->all();
         foreach (array_keys($columns) as $k) {

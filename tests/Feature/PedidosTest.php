@@ -282,4 +282,34 @@ class PedidosTest extends TestCase
         $this->assertSame([], $ids('zzzzz'));
         $this->get(route('panel.search', ['q' => 'x']))->assertRedirect();   // sin clave no
     }
+
+    public function test_el_pedido_mas_nuevo_aparece_arriba_en_el_tablero(): void
+    {
+        $mk = fn (string $n, string $h) => \App\Models\Order::create(['customer_name' => $n, 'scheduled_time' => $h,
+            'delivery_date' => now()->toDateString(), 'source' => 'manual']);
+        $mk('Primero', '12:00'); $mk('Segundo', '21:00'); $mk('Tercero', '11:30');
+
+        $this->withSession(['panel_ok' => true])->get(route('panel'))
+            ->assertSeeInOrder(['Tercero', 'Segundo', 'Primero']);
+    }
+
+    public function test_pantalla_de_cocina_privada_solo_en_cocina_sin_precios(): void
+    {
+        config(['salade.panel_password' => 'clave-test']);
+        $url = '/'.config('salade.kitchen_path');
+        $mk = fn (string $n, string $st) => \App\Models\Order::create(['customer_name' => $n, 'status' => $st, 'scheduled_time' => '13:00',
+            'delivery_date' => now()->toDateString(), 'source' => 'manual']);
+        $mk('Pendiente Pepe', 'nuevo')->items()->create(['name' => 'Ensalada Blue', 'quantity' => 2]);
+        $mk('Cocinando Ana', 'preparando');
+        $mk('Lista Luz', 'listo');
+        $mk('Entregado Eva', 'entregado');
+
+        // sin clave: va al login y despues del login vuelve a la cocina
+        $this->get($url)->assertRedirect(route('login'));
+        $this->post('/login', ['password' => 'clave-test'])->assertRedirect($url);
+
+        $this->get($url)->assertOk()->assertSee('Cocinando Ana')
+            ->assertDontSee('Pendiente Pepe')->assertDontSee('Lista Luz')->assertDontSee('Entregado Eva')
+            ->assertDontSee('Ventas')->assertDontSee('Configuraciones');
+    }
 }

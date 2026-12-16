@@ -1,0 +1,48 @@
+@if (count($summary))
+    <div class="kchips">
+        @foreach ($summary as $row)
+            <span class="kchip {{ $row['done'] >= $row['total'] ? 'ok' : '' }}">{{ $row['name'] }} <strong>{{ $row['done'] }}/{{ $row['total'] }}</strong></span>
+        @endforeach
+    </div>
+@endif
+
+<h2 class="ksec">En cocina <span>{{ $todo->count() }}</span></h2>
+@if ($todo->isEmpty())
+    <p class="kempty">🍃 No hay pedidos en cocina. Cuando pasen uno a cocina desde el panel, suena y aparece acá.</p>
+@else
+    <div class="kgrid">
+        @foreach ($todo as $order)
+            @php
+                $total = $order->items->count();
+                $done = $order->items->where('done', true)->count();
+                $late = $order->delivery_date->lt(today());
+            @endphp
+            <article class="kcard {{ $order->status === 'preparando' ? 'cooking' : '' }}" id="k{{ $order->id }}">
+                <div class="khead">
+                    <div>
+                        <strong>#{{ $order->id }} · {{ $order->displayName() }}</strong>
+                        <div class="kmeta">
+                            @if ($order->delivery_type === 'envio') 🛵 Envío @elseif ($order->delivery_type === 'retiro') 🛍️ Retiro @endif
+                            @if ($late) · <span style="color:#c53030;font-weight:700">de {{ $order->delivery_date->format('d/m') }}</span> @endif
+                            · {{ $done }}/{{ $total }} salieron
+                        </div>
+                    </div>
+                    <span class="ktime">{{ $order->scheduled_time ?? '--:--' }}</span>
+                </div>
+                @if ($order->notes)<div class="knote">📝 {{ $order->notes }}</div>@endif
+                <ul class="kitems">
+                    @foreach ($order->items as $item)
+                        <li class="{{ $item->done ? 'done' : '' }}">
+                            <form method="post" action="{{ route('items.toggle', $item) }}">@csrf
+                                <button class="kchk" aria-label="Marcar como salió de cocina">{{ $item->done ? '✓' : '' }}</button>
+                            </form>
+                            <div class="kname"><strong>{{ $item->quantity }}×</strong> {{ $item->name }}
+                                @if ($item->notes)<em>{{ $item->notes }}</em>@endif
+                            </div>
+                        </li>
+                    @endforeach
+                </ul>
+            </article>
+        @endforeach
+    </div>
+@endif

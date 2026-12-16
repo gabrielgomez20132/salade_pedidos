@@ -11,6 +11,8 @@ return [
     'titular' => env('SALADE_TITULAR', 'María José Avellaneda'),
     'address' => env('SALADE_ADDRESS', 'Pasaje Cesar Carrizo 334'),
     // Enlace de Google Maps del local (se puede cambiar desde el panel: Configuraciones)
+    // Direccion (privada) de la pantalla de cocina: tomate.com/<esto>. Se puede cambiar con SALADE_KITCHEN_PATH en el .env
+    'kitchen_path' => env('SALADE_KITCHEN_PATH', 'cocina-salade'),
     'maps_url' => env('SALADE_MAPS_URL', 'https://maps.app.goo.gl/TaZvEYTFaJjMqwRr9'),
 
     // Atención: lunes a viernes, dos turnos (paso de 30 minutos)

@@ -61,10 +61,13 @@
 <div id="alerts" aria-live="polite"></div>
 
 <div class="boardwrap">
-    <div class="search" id="search">
+    <div class="tools">
+        <div class="refwrap"><button type="button" class="refbtn" id="refBtn" title="Actualizar ahora" aria-label="Actualizar"><span class="ri">↻</span></button><small id="stamp"></small></div>
+        <div class="search" id="search">
         <span class="mag" aria-hidden="true">🔍</span>
         <input type="search" id="q" placeholder="Buscar: nombre, teléfono, #pedido, plato…" autocomplete="off" aria-label="Buscar pedidos">
         <div class="sres" id="sres" hidden></div>
+    </div>
     </div>
     <main id="board" data-sig="{{ $signature }}">
         @include('panel._board')
@@ -171,7 +174,14 @@
         return a && board.contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && a.value !== a.defaultValue;
     }
 
-    async function poll() {
+    const stamp = document.getElementById('stamp'), refBtn = document.getElementById('refBtn');
+    const mark = ok => { stamp.textContent = ok ? 'Actualizado ' + new Date().toLocaleTimeString('es-AR', {hour: '2-digit', minute: '2-digit'}) : '⚠ Sin conexión'; };
+    refBtn.addEventListener('click', async () => {
+        if (typing() && !confirm('Estás escribiendo en un pedido: si actualizás se pierde lo que escribiste. ¿Actualizar igual?')) return;
+        refBtn.classList.add('spin'); await poll(true); setTimeout(() => refBtn.classList.remove('spin'), 400);
+    });
+
+    async function poll(force) {
         try {
             const s = await (await fetch('{{ route('panel.estado') }}', {headers: {'Accept': 'application/json'}})).json();
             if (orders !== null && s.orders > orders) { beep(); alertBox('🛎 <strong>Llegó un pedido nuevo:</strong> ' + esc(s.order_who || '')); }
@@ -181,13 +191,15 @@
                 alertBox('🧾 <strong>Llegó un comprobante:</strong> ' + esc(s.receipt_who || '') + ' <a href="#" class="go">Ir al pedido</a>', s.receipt_id);
             }
             receipt = s.receipt || 0;
-            if (s.sig !== sig && !typing()) {
+            if (s.sig !== sig && !typing() || force) {
                 board.innerHTML = await (await fetch('{{ route('panel.board', ['fecha' => $fecha->toDateString()]) }}')).text();
                 sig = s.sig;
             }
-        } catch (e) {}
+            mark(true);
+        } catch (e) { mark(false); }
     }
 
+    mark(true);
     setInterval(poll, 10000);
     setInterval(() => {
         document.getElementById('clock').textContent =

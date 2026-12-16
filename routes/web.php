@@ -21,6 +21,8 @@ Route::middleware(PanelAuth::class)->group(function () {
     Route::get('/panel/tablero', [PanelController::class, 'board'])->name('panel.board');
     Route::get('/panel/estado', [PanelController::class, 'estado'])->name('panel.estado');
     Route::get('/panel/buscar', [PanelController::class, 'search'])->name('panel.search');
+    Route::get('/'.trim(config('salade.kitchen_path', 'cocina-salade'), '/'), [PanelController::class, 'kitchen'])->name('kitchen');
+    Route::get('/'.trim(config('salade.kitchen_path', 'cocina-salade'), '/').'/tablero', [PanelController::class, 'kitchenBoard'])->name('kitchen.board');
 
     Route::post('/pedidos', [PanelController::class, 'store'])->name('orders.store');
     Route::put('/pedidos/{order}', [PanelController::class, 'update'])->name('orders.update');

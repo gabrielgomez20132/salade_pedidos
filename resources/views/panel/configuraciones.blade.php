@@ -56,6 +56,18 @@
         <button class="btn" style="margin-top:14px">Guardar datos del local</button>
     </form>
 
+    <h2 style="font-size:16px;color:var(--gd);margin:28px 0 4px">👩‍🍳 Pantalla de cocina</h2>
+    <div class="shopform">
+        <p class="meta" style="margin-top:0">Dirección privada para la cocina: solo muestra los pedidos que están <strong>En cocina</strong> (los que pasás a cocina desde el panel), sin precios ni pagos. Entra con la misma clave del panel. Pasásela solo a quien cocina.</p>
+        <div class="frow">
+            <input type="text" id="kurl" value="{{ route('kitchen') }}" readonly onclick="this.select()">
+            <button type="button" class="btn ghost" id="kcopy">Copiar</button>
+            <a class="btn ghost" style="text-decoration:none" href="{{ route('kitchen') }}" target="_blank" rel="noopener">Abrir</a>
+        </div>
+        <p class="meta" style="margin-bottom:0">Para cambiar la dirección: <em>SALADE_KITCHEN_PATH</em> en el .env del servidor.</p>
+    </div>
+    <script>document.getElementById('kcopy').onclick=function(){var i=document.getElementById('kurl');i.select();try{navigator.clipboard.writeText(i.value)}catch(e){document.execCommand('copy')}this.textContent='¡Copiado!';var b=this;setTimeout(function(){b.textContent='Copiar'},2000)}</script>
+
     <h2 style="font-size:16px;color:var(--gd);margin:28px 0 4px">📷 Fotos de la carta</h2>
     <p class="meta">Subí una foto por plato: se ve en la carta digital. Se recorta sola en cuadrado y se achica, así que podés subir la foto del celular tal cual (JPG, PNG o WEBP, hasta 10 MB). Al subir otra, reemplaza a la anterior.</p>
 

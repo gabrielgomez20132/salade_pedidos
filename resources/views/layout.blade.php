@@ -64,7 +64,15 @@ h1,h2,h3{font-family:'Barlow Condensed','Inter',sans-serif}
 .btn.ghost{background:transparent;border:1px solid currentColor;color:var(--gd)}
 .btn.ghost:hover{background:rgba(31,107,67,.08)}
 .boardwrap{position:relative}
-.search{position:absolute;top:12px;right:24px;width:min(440px,38vw);z-index:4}
+.tools{position:absolute;top:12px;right:24px;width:min(640px,58vw);z-index:4;display:flex;gap:12px;align-items:center}
+.search{position:relative;flex:1;min-width:0}
+.refwrap{display:flex;align-items:center;gap:8px;flex:none}
+.refwrap small{color:#5d6b61;font-size:12.5px;white-space:nowrap}
+.refbtn{width:40px;height:40px;border-radius:50%;border:1.5px solid #cfd8c9;background:#fff;color:var(--g);font-size:22px;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0;box-shadow:0 1px 3px rgba(23,79,51,.08)}
+.refbtn:hover{background:#eaf3ec}
+.refbtn .ri{display:block}
+.refbtn.spin .ri{animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
 .search .mag{position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:15px;pointer-events:none}
 .search input{width:100%;box-sizing:border-box;padding:10px 14px 10px 38px;border:1.5px solid #cfd8c9;border-radius:99px;background:#fff;font:15px/1.2 inherit;font-family:inherit;box-shadow:0 1px 3px rgba(23,79,51,.08)}
 .search input:focus{outline:0;border-color:var(--g);box-shadow:0 0 0 3px rgba(31,107,67,.18)}
@@ -81,7 +89,7 @@ h1,h2,h3{font-family:'Barlow Condensed','Inter',sans-serif}
 .card{scroll-margin-top:90px}
 .card.hl{animation:hl 3s ease-out}
 @keyframes hl{0%,60%{box-shadow:0 0 0 4px #f5c542,0 6px 20px rgba(245,197,66,.5)}100%{box-shadow:0 1px 3px rgba(23,79,51,.08)}}
-@media(max-width:900px){.search{position:static;width:auto;padding:12px 14px 0}.search .mag{top:calc(50% + 6px)}.sres{left:14px;right:14px}}
+@media(max-width:900px){.tools{position:static;width:auto;padding:12px 14px 0}.sres{left:0;right:0}.refwrap small{display:none}}
 #dlgRcp{border:0;border-radius:16px;padding:0;width:min(420px,94vw);max-height:90vh;box-shadow:0 20px 60px rgba(0,0,0,.35)}
 #dlgRcp::backdrop{background:rgba(15,25,20,.6)}
 #dlgRcp[open]{display:flex;flex-direction:column}
