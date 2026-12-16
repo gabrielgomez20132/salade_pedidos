@@ -80,6 +80,10 @@ h2.vt{font:700 22px/1.2 'Nunito',sans-serif;color:var(--gd);margin:26px 0 10px}
 </header>
 
 <div class="vwrap">
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">
+        <a class="btn" style="text-decoration:none" href="{{ route('closing') }}">🧾 Cierre de caja del día</a>
+        <a class="btn ghost" style="text-decoration:none" href="{{ route('closings') }}">📚 Cierres anteriores</a>
+    </div>
     <form method="get" action="{{ route('sales') }}" class="range">
         <div class="rdates">
             <label>Desde<input type="date" name="desde" value="{{ $desde->toDateString() }}"></label>

@@ -200,6 +200,55 @@ class PedidosTest extends TestCase
         $this->get('/')->assertSee('salade.gourmet');
     }
 
+    public function test_cierre_de_caja_guarda_y_se_consulta(): void
+    {
+        $hoy = now()->toDateString();
+        $mk = function (string $status, bool $paid, int $price, string $type = 'retiro') use ($hoy) {
+            $o = \App\Models\Order::create([
+                'customer_name' => 'Cli '.$status, 'delivery_type' => $type, 'scheduled_time' => '13:00',
+                'delivery_date' => $hoy, 'status' => $status, 'paid' => $paid, 'source' => 'web',
+            ]);
+            $o->items()->create(['name' => 'Ensalada Queen', 'quantity' => 2, 'unit_price' => $price]);
+        };
+        $mk('entregado', true, 1000);           // 2.000 cobrado
+        $mk('entregado', false, 500, 'envio');  // 1.000 por cobrar
+        $mk('nuevo', false, 9999);              // sin entregar: no suma
+        $mk('cancelado', false, 9999);
+
+        $this->get(route('closing'))->assertRedirect(route('login'));
+        $this->get(route('closings'))->assertRedirect(route('login'));
+        $this->flushSession();
+
+        $panel = $this->withSession(['panel_ok' => true]);
+        $panel->get(route('closing'))->assertOk()->assertSee('Todavía no se cerró')->assertSee('sin entregar');
+
+        $panel->post(route('closing.store'), ['fecha' => $hoy, 'notes' => 'Todo ok'])->assertSessionHasNoErrors()->assertRedirect();
+        $c = \App\Models\CashClosing::firstOrFail();
+        $this->assertSame(2, $c->orders_count);
+        $this->assertSame(4, $c->units);
+        $this->assertSame(3000, (int) $c->total);
+        $this->assertSame(2000, (int) $c->paid_total);
+        $this->assertSame(1000, (int) $c->pending_total);
+        $this->assertSame(1, $c->open_count);
+        $this->assertSame(1, $c->cancelled_count);
+        $this->assertSame(4, (int) $c->items()->first()->quantity);
+
+        // cambia un pedido despues de cerrar: el cierre guardado no se mueve y se avisa
+        \App\Models\Order::where('status', 'nuevo')->update(['status' => 'entregado']);
+        $panel->get(route('closing', ['fecha' => $hoy]))->assertOk()->assertSee('Caja cerrada')->assertSee('Todo ok')->assertSee('Hubo cambios');
+        $this->assertSame(3000, (int) $c->fresh()->total);
+
+        // volver a cerrar actualiza, no duplica
+        $panel->post(route('closing.store'), ['fecha' => $hoy])->assertSessionHasNoErrors();
+        $this->assertSame(1, \App\Models\CashClosing::count());
+        $this->assertSame(2, $c->fresh()->times_closed);
+        $this->assertGreaterThan(3000, (int) $c->fresh()->total);
+
+        $panel->get(route('closings'))->assertOk()->assertSee('Cierres de caja');
+        $panel->post(route('closing.store'), ['fecha' => now()->addDay()->toDateString()])->assertSessionHasErrors('fecha');
+        $panel->get(route('sales'))->assertSee('Cierre de caja del día');
+    }
+
     public function test_fotos_se_gestionan_desde_configuraciones(): void
     {
         $p = \App\Models\Product::where('name', 'Ensalada Ibérica')->firstOrFail();

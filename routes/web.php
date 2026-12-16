@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\MenuController;
 use App\Http\Controllers\PanelController;
+use App\Http\Controllers\CashClosingController;
 use App\Http\Middleware\PanelAuth;
 use Illuminate\Support\Facades\Route;
 
@@ -35,6 +36,9 @@ Route::middleware(PanelAuth::class)->group(function () {
     Route::post('/configuraciones/fotos/{product}', [PanelController::class, 'uploadPhoto'])->name('settings.photo');
     Route::delete('/configuraciones/fotos/{product}', [PanelController::class, 'deletePhoto'])->name('settings.photo.delete');
     Route::get('/ventas', [PanelController::class, 'sales'])->name('sales');
+    Route::get('/cierre', [CashClosingController::class, 'show'])->name('closing');
+    Route::post('/cierre', [CashClosingController::class, 'store'])->name('closing.store');
+    Route::get('/cierres', [CashClosingController::class, 'index'])->name('closings');
     Route::get('/carta', [PanelController::class, 'products'])->name('products');
     Route::post('/carta', [PanelController::class, 'savePrices'])->name('products.save');
     Route::get('/pedidos/{order}/comprobante', [PanelController::class, 'receipt'])->name('orders.receipt');
