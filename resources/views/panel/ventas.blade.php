@@ -4,6 +4,15 @@
     $m = fn ($n) => '$ '.number_format($n, 0, ',', '.');
     $maxDay = max(1, (int) $days->max('total'));
     $maxQty = max(1, (int) collect($products)->max('qty'));
+    $dl = function ($v) {
+        if ($v === null) return '<span class="dl nd">sin datos antes</span>';
+        if ($v == 0) return '<span class="dl eq">= igual</span>';
+        return $v > 0 ? '<span class="dl up">▲ '.$v.'%</span>' : '<span class="dl dn">▼ '.abs($v).'%</span>';
+    };
+    $maxWd = max(1, (int) collect($weekdays)->max('total'));
+    $maxHr = max(1, (int) collect($hours)->max('orders'));
+    $maxCat = max(1, (int) collect($categories)->max('total'));
+    $maxHood = max(1, (int) collect($hoods)->max('orders'));
     $cobradoPct = $totals['total'] > 0 ? round($totals['paid'] * 100 / $totals['total']) : 0;
 @endphp
 <style>
@@ -27,7 +36,7 @@
 .pill{display:inline-block;background:var(--paper);border:1px solid var(--line);border-radius:99px;padding:4px 12px;font-size:12.5px;margin:0 6px 6px 0}
 .pill strong{color:var(--gd)}
 .pill.warn{background:var(--warn);border-color:#f0dc9b;color:var(--warnt)}
-h2.vt{font-size:24px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--gd);margin:26px 0 10px}
+h2.vt{font:700 22px/1.2 'Nunito',sans-serif;color:var(--gd);margin:26px 0 10px}
 .vcard{background:var(--paper);border:1px solid var(--line);border-radius:16px;overflow:hidden}
 .vtable{width:100%;border-collapse:collapse}
 .vtable th,.vtable td{padding:10px 14px;border-bottom:1px solid var(--line);text-align:right;vertical-align:middle}
@@ -42,6 +51,23 @@ h2.vt{font-size:24px;font-weight:700;text-transform:uppercase;letter-spacing:.03
 .rank.t1{background:#f6d365;color:#5a4300}.rank.t2{background:#dfe3e6;color:#3d444a}.rank.t3{background:#f0c9a4;color:#5b3718}
 .vempty{text-align:center;padding:36px 16px;color:var(--mut)}
 .vempty .big{font-size:38px;margin-bottom:6px}
+.dl{display:inline-block;font-size:12px;font-weight:700;border-radius:99px;padding:2px 8px;margin-left:6px;vertical-align:middle}
+.dl.up{background:#dff3e6;color:#1f6b3f}.dl.dn{background:#fbe1dc;color:#9b2c1d}.dl.eq,.dl.nd{background:#eef0ee;color:#5d6b61;font-weight:600}
+.kpi.main .dl{background:rgba(255,255,255,.2);color:#fff}
+.cmp{font-size:12.5px;color:var(--mut);margin:-4px 0 12px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.mini{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.mini div{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:11px 14px}
+.mini small{display:block;color:var(--mut);font-size:12px}
+.mini strong{display:block;font:700 22px/1.15 'Barlow Condensed',sans-serif;margin-top:2px}
+.mini em{display:block;font-style:normal;color:var(--mut);font-size:11.5px;margin-top:1px}
+.hours{display:flex;align-items:flex-end;gap:8px;padding:16px 14px 10px;min-height:150px;overflow-x:auto}
+.hcol{flex:1;min-width:34px;text-align:center;font-size:12px;color:var(--mut)}
+.hcol b{display:block;color:var(--ink,#222);font-size:13px}
+.hcol i{display:block;margin:4px auto;width:100%;max-width:38px;background:linear-gradient(180deg,#48b07b,#2f855a);border-radius:7px 7px 3px 3px;min-height:4px}
+.hcol.top i{background:linear-gradient(180deg,#ecc05a,#d69e2e)}
+.sp{display:flex;gap:8px;flex-wrap:wrap;padding:12px 14px}
+@media(max-width:700px){.g2{grid-template-columns:1fr}}
 .note{color:var(--mut);font-size:12.5px;margin-top:18px}
 @media(max-width:560px){.kpis{grid-template-columns:1fr 1fr}.kpi.main{grid-column:1/-1}.kpi.main strong{font-size:40px}.kpi strong{font-size:24px}.vtable th,.vtable td{padding:9px 8px;font-size:13px}.hm{display:none}.range{display:block;padding:12px}.rdates{display:grid;grid-template-columns:1fr 1fr;gap:10px}.rdates label{min-width:0}.range input[type=date]{width:100%}.rdates .btn{grid-column:1/-1;width:100%;height:46px;font-size:16px}.rquick{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.rquick a{text-align:center;padding:11px 8px;font-size:14px}}
 </style>
@@ -80,6 +106,12 @@ h2.vt{font-size:24px;font-weight:700;text-transform:uppercase;letter-spacing:.03
         <div class="kpi"><div class="ic y">⏳</div><small>Por cobrar</small><strong>{{ $m($totals['pending']) }}</strong></div>
         <div class="kpi"><div class="ic p">🎯</div><small>Ticket promedio</small><strong>{{ $m($totals['avg']) }}</strong></div>
     </div>
+
+    @if ($totals['orders'] > 0 || $compare['orders'] > 0)
+        <p class="cmp">Comparado con el período anterior ({{ $compare['desde']->translatedFormat('d/m') }} al {{ $compare['hasta']->translatedFormat('d/m') }}):
+            ventas {!! $dl($compare['d_total']) !!} · pedidos {!! $dl($compare['d_orders']) !!} · ticket promedio {!! $dl($compare['d_avg']) !!}
+            <span style="opacity:.8">(antes: {{ $m($compare['total']) }} en {{ $compare['orders'] }} pedido(s))</span></p>
+    @endif
 
     <div>
         <span class="pill">🛍️ Retiro <strong>{{ $totals['retiro'] }}</strong></span>
@@ -129,6 +161,112 @@ h2.vt{font-size:24px;font-weight:700;text-transform:uppercase;letter-spacing:.03
                 @endforeach
                 </tbody>
             </table>
+        </div>
+
+        <h2 class="vt">Resumen rápido</h2>
+        <div class="mini">
+            <div><small>Platos vendidos</small><strong>{{ $quick['units'] }}</strong><em>{{ $quick['units_per_order'] }} por pedido</em></div>
+            <div><small>Promedio por día con ventas</small><strong>{{ $m($quick['per_day']) }}</strong><em>{{ $quick['active_days'] }} día(s) con ventas</em></div>
+            @if ($quick['best'])
+                <div><small>Mejor día</small><strong>{{ $quick['best']['date']->translatedFormat('D d/m') }}</strong><em>{{ $m($quick['best']['total']) }} · {{ $quick['best']['orders'] }} pedido(s)</em></div>
+            @endif
+            @if ($quick['worst'])
+                <div><small>Día más flojo</small><strong>{{ $quick['worst']['date']->translatedFormat('D d/m') }}</strong><em>{{ $m($quick['worst']['total']) }} · {{ $quick['worst']['orders'] }} pedido(s)</em></div>
+            @endif
+            @if ($quick['biggest'])
+                <div><small>Pedido más grande</small><strong>{{ $m($quick['biggest']['total']) }}</strong><em>#{{ $quick['biggest']['id'] }} · {{ $quick['biggest']['name'] }}</em></div>
+            @endif
+            <div><small>Cancelados</small><strong>{{ $quick['cancel_pct'] }}%</strong><em>{{ $totals['cancelled'] }} de {{ $totals['orders'] + $totals['cancelled'] }} pedidos</em></div>
+        </div>
+
+        <h2 class="vt">Por día de la semana</h2>
+        <div class="vcard">
+            <table class="vtable">
+                <thead><tr><th>Día</th><th>Pedidos</th><th>Vendido</th><th class="hm">Promedio por día</th></tr></thead>
+                <tbody>
+                @foreach ($weekdays as $w)
+                    <tr>
+                        <td><strong>{{ $w['label'] }}</strong></td>
+                        <td>{{ $w['orders'] }}</td>
+                        <td>@if ($w['orders'])<strong>{{ $m($w['total']) }}</strong>@else<span style="color:var(--mut)">—</span>@endif
+                            <div class="bar"><i style="width:{{ round($w['total'] * 100 / $maxWd) }}%"></i></div></td>
+                        <td class="hm">{{ $w['orders'] ? $m($w['avg_day']) : '—' }}</td>
+                    </tr>
+                @endforeach
+                </tbody>
+            </table>
+        </div>
+
+        @if (count($hours))
+            <h2 class="vt">A qué hora piden</h2>
+            <div class="vcard hours">
+                @foreach ($hours as $h => $x)
+                    <div class="hcol {{ $x['orders'] == $maxHr ? 'top' : '' }}"><b>{{ $x['orders'] }}</b><i style="height:{{ max(6, round($x['orders'] * 90 / $maxHr)) }}px"></i>{{ str_pad($h, 2, '0', STR_PAD_LEFT) }} hs</div>
+                @endforeach
+            </div>
+        @endif
+
+        <h2 class="vt">Retiro, envío y canal</h2>
+        <div class="vcard">
+            <table class="vtable">
+                <thead><tr><th>Tipo</th><th>Pedidos</th><th>Vendido</th><th>Ticket prom.</th></tr></thead>
+                <tbody>
+                @foreach (['retiro' => '🛍️ Retiro por el local', 'envio' => '🛵 Envío a domicilio', 'web' => '📱 Desde la carta web', 'manual' => '✍️ Cargado a mano / WhatsApp'] as $k => $label)
+                    <tr><td>{{ $label }}</td><td>{{ $channels[$k]['orders'] }}</td><td><strong>{{ $m($channels[$k]['total']) }}</strong></td><td>{{ $m($channels[$k]['avg']) }}</td></tr>
+                @endforeach
+                </tbody>
+            </table>
+        </div>
+
+        @if (count($categories))
+            <h2 class="vt">Qué categoría vende más</h2>
+            <div class="vcard">
+                <table class="vtable">
+                    <thead><tr><th>Categoría</th><th>Unidades</th><th>Importe</th></tr></thead>
+                    <tbody>
+                    @foreach ($categories as $c)
+                        <tr><td>{{ $c['name'] }}<div class="bar o"><i style="width:{{ round($c['total'] * 100 / $maxCat) }}%"></i></div></td><td><strong>{{ $c['qty'] }}</strong></td><td>{{ $m($c['total']) }}</td></tr>
+                    @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
+
+        <h2 class="vt">Clientes</h2>
+        <div class="mini" style="margin-bottom:12px">
+            <div><small>Clientes distintos</small><strong>{{ $clients['unique'] }}</strong></div>
+            <div><small>Volvieron a pedir</small><strong>{{ $clients['returning'] }}</strong><em>{{ $clients['returning_pct'] }}% de los clientes</em></div>
+        </div>
+        <div class="vcard">
+            <table class="vtable">
+                <thead><tr><th>Los que más compran</th><th>Pedidos</th><th>Importe</th></tr></thead>
+                <tbody>
+                @foreach ($clients['top'] as $c)
+                    <tr><td><span class="rank {{ $loop->iteration <= 3 ? 't'.$loop->iteration : '' }}">{{ $loop->iteration }}</span>{{ $c['name'] }}</td><td>{{ $c['orders'] }}</td><td><strong>{{ $m($c['total']) }}</strong></td></tr>
+                @endforeach
+                </tbody>
+            </table>
+        </div>
+
+        @if (count($hoods))
+            <h2 class="vt">Barrios con más envíos</h2>
+            <div class="vcard">
+                <table class="vtable">
+                    <thead><tr><th>Barrio</th><th>Envíos</th><th>Importe</th></tr></thead>
+                    <tbody>
+                    @foreach ($hoods as $h)
+                        <tr><td>{{ $h['name'] }}<div class="bar"><i style="width:{{ round($h['orders'] * 100 / $maxHood) }}%"></i></div></td><td><strong>{{ $h['orders'] }}</strong></td><td>{{ $m($h['total']) }}</td></tr>
+                    @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
+
+        <h2 class="vt">Cobros</h2>
+        <div class="mini">
+            <div><small>Pagados con comprobante</small><strong>{{ $payments['with_receipt'] }}</strong></div>
+            <div><small>Marcados pagados a mano</small><strong>{{ $payments['manual'] }}</strong></div>
+            <div><small>Entregados sin cobrar</small><strong>{{ $payments['unpaid'] }}</strong></div>
         </div>
     @endif
 

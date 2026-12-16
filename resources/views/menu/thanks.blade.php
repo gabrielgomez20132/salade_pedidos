@@ -69,16 +69,6 @@ h2{margin:0 0 6px;font-size:20px}
     </div>
 
     <div class="card">
-        <h2>Último paso</h2>
-        <p style="margin:0 0 12px">Enviános el resumen por WhatsApp para dejar el pedido confirmado.</p>
-        @if ($waUrl)
-            <a class="btn wa" href="{{ $waUrl }}" target="_blank" rel="noopener">Enviar mi pedido por WhatsApp</a>
-        @else
-            <div class="alert">Tu pedido ya quedó registrado. (El comercio todavía no configuró su número de WhatsApp.)</div>
-        @endif
-    </div>
-
-    <div class="card">
         <h2>Pago por transferencia</h2>
         <p style="margin:0">Alias: <strong>{{ $shop['alias'] }}</strong><br>Titular: {{ $shop['titular'] }}</p>
         <p style="margin:10px 0 12px;color:#5d6b61;font-size:14px">Después de transferir, subí acá la captura del comprobante.</p>
@@ -100,6 +90,18 @@ h2{margin:0 0 6px;font-size:20px}
             </label>
             <button class="btn" id="rcpBtn" type="submit" style="width:100%;border:0;cursor:pointer;margin-top:10px" disabled>{{ $order->receipt_path ? 'Subir otro comprobante' : 'Subir comprobante' }}</button>
         </form>
+    </div>
+
+    <div class="card">
+        <h2>Último paso</h2>
+        <p style="margin:0 0 12px">Enviános el resumen por WhatsApp para dejar el pedido confirmado.</p>
+        @if ($waUrl)
+            <a class="btn wa" href="{{ $waUrl }}" target="_blank" rel="noopener">Enviar mi pedido por WhatsApp</a>
+        @else
+            <div class="alert">Tu pedido ya quedó registrado. (El comercio todavía no configuró su número de WhatsApp.)</div>
+        @endif
+        <p style="margin:10px 0 0;color:#5d6b61;font-size:14px">¡Muchas gracias por elegir Salade Gourmet!</p>
+    
         <p style="margin:10px 0 0;color:#5d6b61;font-size:14px">¡Muchas gracias por elegir Salade Gourmet!</p>
     </div>
 

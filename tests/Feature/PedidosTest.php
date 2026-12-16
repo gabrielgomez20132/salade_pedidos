@@ -165,6 +165,29 @@ class PedidosTest extends TestCase
         $r->assertOk()->assertSeeInOrder(['Total vendido', '$ 3.000'])->assertSee('$ 2.000')->assertDontSee('22.998');
     }
 
+    public function test_ventas_estadisticas_completas(): void
+    {
+        $mk = function (string $date, string $time, string $type, string $hood, string $phone, int $price) {
+            $o = \App\Models\Order::create([
+                'customer_name' => 'Cliente '.$phone, 'phone' => $phone, 'delivery_type' => $type, 'neighborhood' => $hood ?: null,
+                'scheduled_time' => $time, 'delivery_date' => $date, 'status' => 'entregado', 'paid' => true, 'source' => 'web',
+            ]);
+            $o->items()->create(['name' => 'Ensalada Queen', 'quantity' => 2, 'unit_price' => $price]);
+        };
+        $hoy = now()->toDateString();
+        $mk($hoy, '13:00', 'envio', 'Centro', '3834111111', 1000);
+        $mk($hoy, '13:30', 'envio', 'Centro', '3834111111', 500);
+        $mk($hoy, '21:00', 'retiro', '', '3834222222', 1000);
+        $mk(now()->subDays(40)->toDateString(), '13:00', 'retiro', '', '3834333333', 1000);
+
+        $r = $this->withSession(['panel_ok' => true])->get(route('sales', ['desde' => $hoy, 'hasta' => $hoy]));
+        $r->assertOk()
+            ->assertSee('Resumen rápido')->assertSee('Por día de la semana')->assertSee('A qué hora piden')
+            ->assertSee('Retiro, envío y canal')->assertSee('Qué categoría vende más')->assertSee('Clientes')
+            ->assertSee('Barrios con más envíos')->assertSee('Centro')->assertSee('Cobros')
+            ->assertSee('Comparado con el período anterior');
+    }
+
     public function test_fotos_se_gestionan_desde_configuraciones(): void
     {
         $p = \App\Models\Product::where('name', 'Ensalada Ibérica')->firstOrFail();

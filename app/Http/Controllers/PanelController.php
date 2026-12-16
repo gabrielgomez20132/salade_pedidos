@@ -620,7 +620,147 @@ class PanelController extends Controller
         }
         uasort($products, fn ($a, $b) => [$b['qty'], $b['total']] <=> [$a['qty'], $a['total']]);
 
-        return view('panel.ventas', compact('desde', 'hasta', 'totals', 'days', 'products'));
+        $extra = $this->salesExtra($sold, $all, $desde, $hasta, $totals, $days);
+
+        return view('panel.ventas', array_merge(compact('desde', 'hasta', 'totals', 'days', 'products'), $extra));
+    }
+
+    /** Estadísticas extra de Ventas: comparación, días de la semana, horarios, clientes, barrios, categorías. */
+    private function salesExtra($sold, $all, Carbon $desde, Carbon $hasta, array $totals, $days): array
+    {
+        // --- comparación con el período anterior de la misma duración
+        $len = $desde->diffInDays($hasta) + 1;
+        $prevHasta = $desde->copy()->subDay();
+        $prevDesde = $prevHasta->copy()->subDays($len - 1);
+        $prev = Order::with('items')->where('status', 'entregado')
+            ->whereDate('delivery_date', '>=', $prevDesde->toDateString())
+            ->whereDate('delivery_date', '<=', $prevHasta->toDateString())->get();
+        $prevTotal = (int) $prev->sum(fn ($o) => $o->total());
+        $pct = fn (int $now, int $before) => $before > 0 ? (int) round(($now - $before) * 100 / $before) : null;
+        $compare = [
+            'desde' => $prevDesde, 'hasta' => $prevHasta,
+            'total' => $prevTotal, 'orders' => $prev->count(),
+            'avg' => $prev->count() ? (int) round($prevTotal / $prev->count()) : 0,
+        ];
+        $compare['d_total'] = $pct($totals['total'], $compare['total']);
+        $compare['d_orders'] = $pct($totals['orders'], $compare['orders']);
+        $compare['d_avg'] = $pct($totals['avg'], $compare['avg']);
+
+        // --- resumen rápido
+        $units = (int) $sold->flatMap->items->sum('quantity');
+        $best = $days->sortByDesc('total')->first();
+        $worst = $days->count() > 1 ? $days->sortBy('total')->first() : null;
+        $biggest = $sold->sortByDesc(fn ($o) => $o->total())->first();
+        $quick = [
+            'units' => $units,
+            'units_per_order' => $totals['orders'] ? round($units / $totals['orders'], 1) : 0,
+            'per_day' => $days->count() ? (int) round($totals['total'] / $days->count()) : 0,
+            'active_days' => $days->count(),
+            'best' => $best, 'worst' => $worst,
+            'biggest' => $biggest ? ['id' => $biggest->id, 'name' => $biggest->customer_name, 'total' => $biggest->total()] : null,
+            'cancel_pct' => ($totals['orders'] + $totals['cancelled']) > 0
+                ? (int) round($totals['cancelled'] * 100 / ($totals['orders'] + $totals['cancelled'])) : 0,
+        ];
+
+        // --- por día de la semana (lun..dom)
+        $names = [1 => 'Lunes', 2 => 'Martes', 3 => 'Miércoles', 4 => 'Jueves', 5 => 'Viernes', 6 => 'Sábado', 0 => 'Domingo'];
+        $weekdays = [];
+        foreach ($names as $n => $label) {
+            $weekdays[$n] = ['label' => $label, 'orders' => 0, 'total' => 0, 'dates' => []];
+        }
+        foreach ($sold as $o) {
+            $n = $o->delivery_date->dayOfWeek;
+            $weekdays[$n]['orders']++;
+            $weekdays[$n]['total'] += $o->total();
+            $weekdays[$n]['dates'][$o->delivery_date->toDateString()] = true;
+        }
+        foreach ($weekdays as $n => $w) {
+            $weekdays[$n]['avg_day'] = count($w['dates']) ? (int) round($w['total'] / count($w['dates'])) : 0;
+        }
+
+        // --- por franja horaria
+        $hours = [];
+        foreach ($sold as $o) {
+            if (! $o->scheduled_time) {
+                continue;
+            }
+            $h = (int) substr($o->scheduled_time, 0, 2);
+            $hours[$h]['orders'] = ($hours[$h]['orders'] ?? 0) + 1;
+            $hours[$h]['total'] = ($hours[$h]['total'] ?? 0) + $o->total();
+        }
+        ksort($hours);
+
+        // --- retiro vs envío / carta web vs cargado a mano
+        $group = function ($set) {
+            $total = (int) $set->sum(fn ($o) => $o->total());
+
+            return ['orders' => $set->count(), 'total' => $total, 'avg' => $set->count() ? (int) round($total / $set->count()) : 0];
+        };
+        $channels = [
+            'retiro' => $group($sold->where('delivery_type', 'retiro')),
+            'envio' => $group($sold->where('delivery_type', 'envio')),
+            'web' => $group($sold->where('source', 'web')),
+            'manual' => $group($sold->where('source', '!=', 'web')),
+        ];
+
+        // --- categorías (ensaladas, tartas, bebidas…)
+        $cats = Product::pluck('category', 'id');
+        $catLabels = ['ensalada' => 'Ensaladas', 'caliente' => 'Platos calientes', 'wrap' => 'Wraps', 'tarta' => 'Tartas', 'postre' => 'Postres', 'bebida' => 'Bebidas', 'plan' => 'Planes'];
+        $categories = [];
+        foreach ($sold->flatMap->items as $i) {
+            $c = $i->product_id ? ($cats[$i->product_id] ?? 'otros') : 'otros';
+            $label = $catLabels[$c] ?? 'Otros';
+            $categories[$label]['name'] = $label;
+            $categories[$label]['qty'] = ($categories[$label]['qty'] ?? 0) + $i->quantity;
+            $categories[$label]['total'] = ($categories[$label]['total'] ?? 0) + $i->quantity * $i->unit_price;
+        }
+        uasort($categories, fn ($a, $b) => $b['total'] <=> $a['total']);
+
+        // --- clientes: nuevos vs que ya compraron antes, y los que más compran
+        $keyOf = function ($o) {
+            $d = preg_replace('/\D+/', '', (string) $o->phone);
+
+            return strlen($d) >= 6 ? 'tel:'.substr($d, -8) : 'n:'.mb_strtolower(trim((string) $o->customer_name));
+        };
+        $customers = [];
+        foreach ($sold as $o) {
+            $k = $keyOf($o);
+            $customers[$k]['name'] = $customers[$k]['name'] ?? ($o->customer_name ?: 'Sin nombre');
+            $customers[$k]['orders'] = ($customers[$k]['orders'] ?? 0) + 1;
+            $customers[$k]['total'] = ($customers[$k]['total'] ?? 0) + $o->total();
+        }
+        uasort($customers, fn ($a, $b) => [$b['total'], $b['orders']] <=> [$a['total'], $a['orders']]);
+        $returning = collect($customers)->where('orders', '>', 1)->count();
+        $clients = [
+            'unique' => count($customers),
+            'returning' => $returning,
+            'returning_pct' => count($customers) ? (int) round($returning * 100 / count($customers)) : 0,
+            'top' => array_slice($customers, 0, 5),
+        ];
+
+        // --- barrios (solo envíos)
+        $hoods = [];
+        foreach ($sold->where('delivery_type', 'envio') as $o) {
+            $h = trim((string) $o->neighborhood);
+            if ($h === '') {
+                continue;
+            }
+            $k = mb_strtolower($h);
+            $hoods[$k]['name'] = $hoods[$k]['name'] ?? $h;
+            $hoods[$k]['orders'] = ($hoods[$k]['orders'] ?? 0) + 1;
+            $hoods[$k]['total'] = ($hoods[$k]['total'] ?? 0) + $o->total();
+        }
+        uasort($hoods, fn ($a, $b) => [$b['orders'], $b['total']] <=> [$a['orders'], $a['total']]);
+
+        // --- cobros: con comprobante vs marcados a mano
+        $paidSet = $sold->where('paid', true);
+        $payments = [
+            'with_receipt' => $paidSet->filter(fn ($o) => $o->receipt_path)->count(),
+            'manual' => $paidSet->filter(fn ($o) => ! $o->receipt_path)->count(),
+            'unpaid' => $sold->where('paid', false)->count(),
+        ];
+
+        return compact('compare', 'quick', 'weekdays', 'hours', 'channels', 'categories', 'clients', 'hoods', 'payments');
     }
 
     /** Muestra el comprobante que subió el cliente (solo con sesión del panel). */
