@@ -340,4 +340,18 @@ class PedidosTest extends TestCase
         $panel->get(route('panel'))->assertSee('Atrasado Ana');          // y queda en Entregados, no desaparece
         \Illuminate\Support\Carbon::setTestNow();
     }
+
+    public function test_boton_pedido_listo_de_cocina_se_habilita_solo_con_todos_los_platos_tildados(): void
+    {
+        $o = Order::create(['customer_name' => 'Ana', 'status' => 'preparando', 'scheduled_time' => '13:00',
+            'delivery_date' => now()->toDateString(), 'source' => 'manual']);
+        $a = $o->items()->create(['name' => 'Ensalada Queen', 'quantity' => 1, 'unit_price' => 1]);
+        $b = $o->items()->create(['name' => 'Ensalada Blue', 'quantity' => 1, 'unit_price' => 1]);
+        $url = '/'.config('salade.kitchen_path');
+        $cocina = $this->withSession(['panel_ok' => true]);
+
+        $cocina->get($url)->assertOk()->assertSee('Tildá todos los platos para habilitarlo');
+        $a->update(['done' => true]); $b->update(['done' => true]);
+        $cocina->get($url)->assertOk()->assertDontSee('Tildá todos los platos para habilitarlo');
+    }
 }

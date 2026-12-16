@@ -1,5 +1,8 @@
 <style>
 .kdone{display:block;margin-top:14px;padding:13px 24px;font-size:17px;border-radius:10px}
+.kdone:disabled{background:#cfd8d1;color:#7b887f;cursor:not-allowed;transform:none}
+.kdone:disabled:hover{background:#cfd8d1}
+.khint{margin:6px 2px 0;font-size:13px;color:#7b887f}
 </style>
 @if (count($summary))
     <div class="kchips">
@@ -45,9 +48,10 @@
                         </li>
                     @endforeach
                 </ul>
-                <form method="post" action="{{ route('orders.status', $order) }}" @if ($done < $total) onsubmit="return confirm('Faltan platos por tildar. ¿Marcar el pedido como listo igual?')" @endif>@csrf
+                <form method="post" action="{{ route('orders.status', $order) }}">@csrf
                     <input type="hidden" name="status" value="listo">
-                    <button class="btn kdone">Pedido Listo →</button>
+                    <button class="btn kdone" @disabled($done < $total) title="{{ $done < $total ? 'Tildá todos los platos para habilitarlo' : '' }}">Pedido Listo →</button>
+                    @if ($done < $total)<div class="khint">Tildá todos los platos para habilitarlo</div>@endif
                 </form>
             </article>
         @endforeach
