@@ -63,7 +63,7 @@ h1,h2,h3{font-family:'Barlow Condensed','Inter',sans-serif}
 .btn:hover{background:var(--gd)}.btn:active{transform:translateY(1px)}
 .btn.ghost{background:transparent;border:1px solid currentColor;color:var(--gd)}
 .btn.ghost:hover{background:rgba(31,107,67,.08)}
-.alertbar{position:sticky;top:64px;z-index:6;display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:#1e40af;color:#fff;padding:12px 24px;font-size:16px;box-shadow:0 4px 14px rgba(0,0,0,.2);animation:pop .35s}
+.alertbar{position:relative;display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:#1e40af;color:#fff;padding:12px 24px;font-size:16px;box-shadow:0 4px 14px rgba(0,0,0,.2);animation:pop .35s}
 .alertbar .go{color:#fff;font-weight:700;text-decoration:underline}
 .alertbar .x{margin-left:auto;background:#fff;color:#1e40af;border:0;border-radius:8px;padding:8px 14px;font:600 14px inherit;font-family:inherit;cursor:pointer}
 @keyframes pop{from{transform:translateY(-12px);opacity:0}to{transform:none;opacity:1}}

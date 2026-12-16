@@ -52,11 +52,13 @@ class PanelController extends Controller
 
     public function estado()
     {
+        $newest = Order::orderByDesc('id')->first();
         $last = Order::whereNotNull('receipt_at')->orderByDesc('receipt_at')->first();
 
         return response()->json([
             'sig' => $this->signature(),
             'orders' => Order::count(),
+            'order_who' => $newest ? '#'.$newest->id.' · '.$newest->displayName() : null,
             'receipt' => $last?->receipt_at?->timestamp,
             'receipt_who' => $last ? '#'.$last->id.' · '.$last->displayName() : null,
             'receipt_id' => $last?->id,

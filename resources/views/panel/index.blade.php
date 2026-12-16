@@ -69,7 +69,7 @@
     function alertBox(html, id) {
         const b = document.createElement('div'); b.className = 'alertbar'; b.innerHTML = html + '<button type="button" class="x">Entendido</button>';
         b.querySelector('.x').onclick = () => { b.remove(); stopFlash(); };
-        alerts.appendChild(b);
+        alerts.appendChild(b); window.scrollTo({top: 0, behavior: 'smooth'});
         if (!flash) { let on = false; flash = setInterval(() => { document.title = (on = !on) ? '🔔 ¡Novedad! — Pedidos' : baseTitle; }, 900); }
         if (id) b.querySelector('.go')?.addEventListener('click', e => { e.preventDefault(); document.getElementById('o' + id)?.scrollIntoView({behavior: 'smooth', block: 'center'}); b.querySelector('.x').click(); });
     }
@@ -94,7 +94,7 @@
     async function poll() {
         try {
             const s = await (await fetch('{{ route('panel.estado') }}', {headers: {'Accept': 'application/json'}})).json();
-            if (orders !== null && s.orders > orders) { beep(); alertBox('🛎 <strong>Llegó un pedido nuevo</strong>'); }
+            if (orders !== null && s.orders > orders) { beep(); alertBox('🛎 <strong>Llegó un pedido nuevo:</strong> ' + esc(s.order_who || '')); }
             orders = s.orders;
             if (receipt !== null && s.receipt && s.receipt !== receipt) {
                 beep();
