@@ -219,4 +219,31 @@ class PedidosTest extends TestCase
         $panel->post(route('settings.save'), ['maps_url' => 'https://maps.app.goo.gl/OTRO'])->assertSessionHasNoErrors();
         $this->get($url($mk('retiro')))->assertSee('maps.app.goo.gl/OTRO');
     }
+
+    public function test_marcar_pagado_con_un_click_y_etiquetas_de_comprobante(): void
+    {
+        $o = \App\Models\Order::create([
+            'customer_name' => 'Laura', 'delivery_type' => 'retiro', 'scheduled_time' => '13:00',
+            'delivery_date' => now()->toDateString(), 'source' => 'web',
+        ]);
+        $panel = $this->withSession(['panel_ok' => true]);
+        $panel->get(route('panel'))->assertSee('Falta comprobante');
+
+        $o->update(['receipt_path' => 'comprobantes/x.jpg', 'receipt_at' => now()]);
+        $panel->get(route('panel'))->assertSee('Comprobante recibido');
+
+        $panel->post(route('orders.paid', $o))->assertRedirect();
+        $this->assertTrue($o->fresh()->paid);
+        $panel->get(route('panel'))->assertSee('Pagado')->assertDontSee('Comprobante recibido');
+    }
+
+    public function test_estado_informa_el_ultimo_comprobante_para_avisar(): void
+    {
+        $panel = $this->withSession(['panel_ok' => true]);
+        $panel->getJson(route('panel.estado'))->assertOk()->assertJson(['receipt' => null]);
+
+        $o = \App\Models\Order::create(['customer_name' => 'Laura', 'delivery_date' => now()->toDateString(), 'source' => 'web',
+            'receipt_path' => 'comprobantes/x.jpg', 'receipt_at' => now()]);
+        $panel->getJson(route('panel.estado'))->assertJson(['receipt_id' => $o->id])->assertJsonPath('receipt_who', '#'.$o->id.' · Laura');
+    }
 }

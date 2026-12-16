@@ -21,7 +21,10 @@
         @if ($order->source === 'web') <span class="badge ok">Carta web</span> @endif
         @if ($order->delivery_type === 'envio') <span class="badge blue">🛵 Envío</span>
         @elseif ($order->delivery_type === 'retiro') <span class="badge blue">🛍️ Retiro</span> @endif
-        @if ($order->paid) <span class="badge ok">💲 Pagado</span> @else <span class="badge warn">Sin pago</span> @endif
+        @if ($order->paid) <span class="badge ok">💲 Pagado</span>
+        @elseif ($order->receipt_path) <span class="badge" style="background:#dbeafe;color:#1e40af">🧾 Comprobante recibido · verificar</span>
+        @elseif ($order->source === 'web') <span class="badge warn">Falta comprobante</span>
+        @else <span class="badge warn">Sin pago</span> @endif
         @if ($order->receipt_path) <a class="badge ok" href="{{ route('orders.receipt', $order) }}" target="_blank" style="text-decoration:none">🧾 Ver comprobante</a> @endif
         @if ($total) <span class="badge {{ $doneCount === $total ? 'ok' : '' }}">{{ $doneCount }}/{{ $total }} salieron</span> @endif
         @if ($order->total() > 0) <span class="badge" style="background:#1f2a22;color:#fff">$ {{ number_format($order->total(), 0, ',', '.') }}</span> @endif
@@ -111,6 +114,11 @@
     </details>
 
     <div class="actions">
+        @unless ($order->paid)
+            <form method="post" action="{{ route('orders.paid', $order) }}">@csrf
+                <button class="btn {{ $order->receipt_path ? '' : 'ghost' }} sm" style="{{ $order->receipt_path ? 'background:#1e40af' : '' }}">💲 Marcar pagado</button>
+            </form>
+        @endunless
         @if ($order->nextStatus())
             <form method="post" action="{{ route('orders.status', $order) }}">@csrf
                 <input type="hidden" name="status" value="{{ $order->nextStatus() }}">

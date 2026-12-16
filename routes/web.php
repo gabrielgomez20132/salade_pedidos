@@ -24,6 +24,7 @@ Route::middleware(PanelAuth::class)->group(function () {
     Route::post('/pedidos', [PanelController::class, 'store'])->name('orders.store');
     Route::put('/pedidos/{order}', [PanelController::class, 'update'])->name('orders.update');
     Route::post('/pedidos/{order}/estado', [PanelController::class, 'status'])->name('orders.status');
+    Route::post('/pedidos/{order}/pagado', [PanelController::class, 'markPaid'])->name('orders.paid');
     Route::post('/pedidos/{order}/items', [PanelController::class, 'addItems'])->name('orders.items');
     Route::post('/pedidos/{order}/producto', [PanelController::class, 'addProduct'])->name('orders.product');
     Route::get('/configuraciones', [PanelController::class, 'settings'])->name('settings');

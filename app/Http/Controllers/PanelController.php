@@ -52,7 +52,15 @@ class PanelController extends Controller
 
     public function estado()
     {
-        return response()->json(['sig' => $this->signature(), 'orders' => Order::count()]);
+        $last = Order::whereNotNull('receipt_at')->orderByDesc('receipt_at')->first();
+
+        return response()->json([
+            'sig' => $this->signature(),
+            'orders' => Order::count(),
+            'receipt' => $last?->receipt_at?->timestamp,
+            'receipt_who' => $last ? '#'.$last->id.' · '.$last->displayName() : null,
+            'receipt_id' => $last?->id,
+        ]);
     }
 
     private function signature(): string
@@ -386,6 +394,12 @@ class PanelController extends Controller
         }
 
         return back()->with('ok', 'Datos del local guardados.');
+    }
+
+    public function markPaid(Order $order): RedirectResponse
+    {
+        $order->update(['paid' => true]);
+        return back();
     }
 
     public function uploadPhoto(Request $request, Product $product): RedirectResponse

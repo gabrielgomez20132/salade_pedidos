@@ -44,7 +44,7 @@ h2.vt{font-size:24px;font-weight:700;text-transform:uppercase;letter-spacing:.03
 </style>
 
 <header class="top">
-    <h1>📊 Ventas</h1>
+    <h1><a class="brand" href="{{ route('panel') }}" title="Volver al panel"><img src="{{ asset('img/logo.png') }}" alt="Salade Gourmet"></a><span>📊 Ventas</span></h1>
     <div class="datenav">
         <a class="btn ghost sm" href="{{ route('panel') }}" style="text-decoration:none">← Volver al panel</a>
     </div>

@@ -1,7 +1,7 @@
 @extends('layout')
 @section('content')
 <header class="top">
-    <h1>🥗 Carta y precios</h1>
+    <h1><a class="brand" href="{{ route('panel') }}" title="Volver al panel"><img src="{{ asset('img/logo.png') }}" alt="Salade Gourmet"></a><span>Carta y precios</span></h1>
     <a class="btn ghost sm" href="{{ route('panel') }}" style="text-decoration:none">← Volver al panel</a>
 </header>
 

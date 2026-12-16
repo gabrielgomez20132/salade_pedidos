@@ -22,7 +22,7 @@
 .frow input{flex:1;min-width:0;font-size:16px;padding:10px 12px}
 </style>
 <header class="top">
-    <h1>⚙️ Configuraciones</h1>
+    <h1><a class="brand" href="{{ route('panel') }}" title="Volver al panel"><img src="{{ asset('img/logo.png') }}" alt="Salade Gourmet"></a><span>⚙️ Configuraciones</span></h1>
     <a class="btn ghost sm" href="{{ route('panel') }}" style="text-decoration:none">← Volver al panel</a>
 </header>
 

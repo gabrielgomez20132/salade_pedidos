@@ -1,7 +1,7 @@
 @extends('layout')
 @section('content')
 <header class="top">
-    <h1>🥗 Salade Gourmet — Pedidos</h1>
+    <h1><a class="brand" href="{{ route('panel') }}" title="Volver al panel"><img src="{{ asset('img/logo.png') }}" alt="Salade Gourmet"></a><span>Salade Gourmet — Pedidos</span></h1>
     <div class="datenav">
         <form method="get" action="{{ route('panel') }}" class="datenav">
             <input type="date" name="fecha" value="{{ $fecha->toDateString() }}" onchange="this.form.submit()">
@@ -52,6 +52,8 @@
     </details>
 </section>
 
+<div id="alerts" aria-live="polite"></div>
+
 <main id="board" data-sig="{{ $signature }}">
     @include('panel._board')
 </main>
@@ -59,7 +61,19 @@
 <script>
 (function () {
     const board = document.getElementById('board');
-    let sig = board.dataset.sig, orders = null;
+    let sig = board.dataset.sig, orders = null, receipt = null;
+    const baseTitle = document.title; let flash = null;
+    const alerts = document.getElementById('alerts');
+
+    function esc(t) { const d = document.createElement('div'); d.textContent = t; return d.innerHTML; }
+    function alertBox(html, id) {
+        const b = document.createElement('div'); b.className = 'alertbar'; b.innerHTML = html + '<button type="button" class="x">Entendido</button>';
+        b.querySelector('.x').onclick = () => { b.remove(); stopFlash(); };
+        alerts.appendChild(b);
+        if (!flash) { let on = false; flash = setInterval(() => { document.title = (on = !on) ? '🔔 ¡Novedad! — Pedidos' : baseTitle; }, 900); }
+        if (id) b.querySelector('.go')?.addEventListener('click', e => { e.preventDefault(); document.getElementById('o' + id)?.scrollIntoView({behavior: 'smooth', block: 'center'}); b.querySelector('.x').click(); });
+    }
+    function stopFlash() { if (!alerts.children.length && flash) { clearInterval(flash); flash = null; document.title = baseTitle; } }
 
     function beep() {
         try {
@@ -80,8 +94,13 @@
     async function poll() {
         try {
             const s = await (await fetch('{{ route('panel.estado') }}', {headers: {'Accept': 'application/json'}})).json();
-            if (orders !== null && s.orders > orders) beep(); // pedido nuevo
+            if (orders !== null && s.orders > orders) { beep(); alertBox('🛎 <strong>Llegó un pedido nuevo</strong>'); }
             orders = s.orders;
+            if (receipt !== null && s.receipt && s.receipt !== receipt) {
+                beep();
+                alertBox('🧾 <strong>Llegó un comprobante:</strong> ' + esc(s.receipt_who || '') + ' <a href="#" class="go">Ir al pedido</a>', s.receipt_id);
+            }
+            receipt = s.receipt || 0;
             if (s.sig !== sig && !typing()) {
                 board.innerHTML = await (await fetch('{{ route('panel.board', ['fecha' => $fecha->toDateString()]) }}')).text();
                 sig = s.sig;
