@@ -42,6 +42,10 @@
                         </li>
                     @endforeach
                 </ul>
+                <form method="post" action="{{ route('orders.status', $order) }}" @if ($done < $total) onsubmit="return confirm('Faltan platos por tildar. ¿Marcar el pedido como listo igual?')" @endif>@csrf
+                    <input type="hidden" name="status" value="listo">
+                    <button class="kdone {{ $done === $total ? 'all' : '' }}">✔ Pedido listo</button>
+                </form>
             </article>
         @endforeach
     </div>

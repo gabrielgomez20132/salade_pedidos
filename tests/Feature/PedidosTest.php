@@ -108,16 +108,26 @@ class PedidosTest extends TestCase
         $this->assertSame(0, Order::count());
     }
 
-    public function test_tildar_todos_los_items_pasa_a_listo_y_se_registra_la_entrega(): void
+    public function test_los_tildes_solo_marcan_platos_y_el_estado_lo_cambian_los_botones(): void
     {
         $this->login();
         $this->post('/pedidos', ['customer_name' => 'Luis', 'items' => "1 queen\n1 wrap pollo"]);
         $order = Order::with('items')->firstOrFail();
+        $this->assertSame('nuevo', $order->status);
 
+        // tildar (uno o todos) no mueve el pedido de columna
         $this->post("/items/{$order->items[0]->id}/toggle");
-        $this->assertSame('preparando', $order->fresh()->status);
-
+        $this->assertSame('nuevo', $order->fresh()->status);
+        $this->assertTrue((bool) $order->items[0]->fresh()->done);
         $this->post("/items/{$order->items[1]->id}/toggle");
+        $this->assertSame('nuevo', $order->fresh()->status);
+        $this->post("/items/{$order->items[1]->id}/toggle");   // destildar
+        $this->assertFalse((bool) $order->items[1]->fresh()->done);
+
+        // el boton verde mueve el pedido completo
+        $this->post("/pedidos/{$order->id}/estado", ['status' => 'preparando']);
+        $this->assertSame('preparando', $order->fresh()->status);
+        $this->post("/pedidos/{$order->id}/estado", ['status' => 'listo']);
         $this->assertSame('listo', $order->fresh()->status);
 
         $this->post("/pedidos/{$order->id}/estado", ['status' => 'entregado']);

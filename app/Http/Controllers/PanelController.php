@@ -368,22 +368,11 @@ class PanelController extends Controller
         }
     }
 
+    /** Tilda/destilda un plato ("salio de cocina"). Solo marca el plato: el estado del pedido lo cambian los botones. */
     public function toggleItem(OrderItem $item): RedirectResponse
     {
         $item->update(['done' => ! $item->done, 'done_at' => $item->done ? null : now()]);
-
-        // Si todo salió de cocina el pedido pasa a "Listo"; si se destilda, vuelve a cocina
-        $order = $item->order()->with('items')->first();
-        $allDone = $order->items->every->done;
-        if ($allDone && in_array($order->status, ['nuevo', 'preparando'], true)) {
-            $order->update(['status' => 'listo']);
-        } elseif (! $allDone && $order->status === 'listo') {
-            $order->update(['status' => 'preparando']);
-        } elseif (! $allDone && $order->status === 'nuevo' && $order->items->contains->done) {
-            $order->update(['status' => 'preparando']);
-        } else {
-            $order->touch();
-        }
+        $item->order->touch();
 
         return back();
     }
