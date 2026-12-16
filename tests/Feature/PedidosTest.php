@@ -260,4 +260,26 @@ class PedidosTest extends TestCase
             ->assertHeader('content-disposition', 'attachment; filename=comprobante-pedido-'.$o->id.'.png');
         \Illuminate\Support\Facades\Storage::disk('local')->delete('comprobantes/t.png');
     }
+
+    public function test_busqueda_libre_por_nombre_telefono_id_plato_y_fecha(): void
+    {
+        $a = \App\Models\Order::create(['customer_name' => 'Gabriel Gomez', 'phone' => '383 4 269222', 'address' => 'Waldino Correa 372',
+            'delivery_type' => 'envio', 'delivery_date' => '2026-12-15', 'source' => 'web']);
+        $a->items()->create(['name' => 'Ensalada Queen', 'quantity' => 1, 'notes' => 'sin huevo']);
+        $b = \App\Models\Order::create(['customer_name' => 'Jose Perez', 'phone' => '3834111111', 'delivery_type' => 'retiro',
+            'delivery_date' => '2026-12-18', 'source' => 'manual']);
+
+        $panel = $this->withSession(['panel_ok' => true]);
+        $ids = fn (string $q) => collect($panel->getJson(route('panel.search', ['q' => $q]))->assertOk()->json('results'))->pluck('id')->all();
+
+        $this->assertSame([$a->id], $ids('gabriel'));
+        $this->assertSame([$a->id], $ids('gomez gabriel'));          // varias palabras, cualquier orden
+        $this->assertSame([$a->id], $ids('269222'));                 // telefono (ignora espacios)
+        $this->assertSame([$b->id], $ids('#'.$b->id));               // numero de pedido
+        $this->assertSame([$a->id], $ids('queen'));                  // plato
+        $this->assertSame([$a->id], $ids('waldino'));                // direccion
+        $this->assertSame([$b->id], $ids('18/12'));                  // fecha
+        $this->assertSame([], $ids('zzzzz'));
+        $this->get(route('panel.search', ['q' => 'x']))->assertRedirect();   // sin clave no
+    }
 }

@@ -65,6 +65,69 @@ class PanelController extends Controller
         ]);
     }
 
+    /** Busqueda libre en todos los pedidos (de cualquier fecha): nombre, telefono, #id, direccion, notas, platos, fecha dd/mm. */
+    public function search(Request $request)
+    {
+        $q = trim((string) $request->query('q', ''));
+        if ($q === '') {
+            return response()->json(['results' => [], 'more' => false]);
+        }
+
+        $query = Order::with('items')->orderByDesc('delivery_date')->orderByDesc('id');
+
+        foreach (preg_split('/\s+/', mb_substr($q, 0, 80)) as $term) {
+            $term = ltrim($term, '#');
+            if ($term === '') {
+                continue;
+            }
+            $like = '%'.addcslashes($term, '%_\\').'%';
+            $digits = preg_replace('/\D/', '', $term);
+
+            $query->where(function ($w) use ($term, $like, $digits) {
+                if (preg_match('#^(\d{1,2})/(\d{1,2})$#', $term, $m)) {
+                    $w->where(fn ($d) => $d->whereDay('delivery_date', (int) $m[1])->whereMonth('delivery_date', (int) $m[2]));
+                } elseif (ctype_digit($term) && strlen($term) <= 3) {
+                    $w->where('id', (int) $term);                       // "2" o "#2": solo el numero de pedido
+                } elseif (ctype_digit($digits) && strlen($digits) >= 4 && $digits === $term) {
+                    $w->whereRaw("REPLACE(REPLACE(REPLACE(REPLACE(phone,' ',''),'-',''),'+',''),'(','') like ?", ['%'.$digits.'%'])
+                      ->orWhere('id', (int) $term);
+                } else {
+                    $w->where('customer_name', 'like', $like)
+                      ->orWhere('phone', 'like', $like)
+                      ->orWhere('address', 'like', $like)
+                      ->orWhere('notes', 'like', $like)
+                      ->orWhere('raw_text', 'like', $like)
+                      ->orWhereHas('items', fn ($i) => $i->where('name', 'like', $like)->orWhere('notes', 'like', $like));
+                    $t = mb_strtolower($term);
+                    if (in_array($t, ['retiro', 'envio', 'envío'], true)) {
+                        $w->orWhere('delivery_type', $t === 'retiro' ? 'retiro' : 'envio');
+                    }
+                }
+            });
+        }
+
+        $labels = ['nuevo' => 'Pendiente', 'preparando' => 'En cocina', 'listo' => 'Listo', 'entregado' => 'Entregado', 'cancelado' => 'Cancelado'];
+        $rows = $query->limit(31)->get();
+
+        return response()->json([
+            'more' => $rows->count() > 30,
+            'results' => $rows->take(30)->map(fn (Order $o) => [
+                'id' => $o->id,
+                'name' => $o->displayName(),
+                'phone' => $o->phone,
+                'date' => $o->delivery_date->format('d/m/Y'),
+                'time' => $o->scheduled_time,
+                'type' => $o->delivery_type === 'envio' ? '🛵 Envío' : ($o->delivery_type === 'retiro' ? '🛍️ Retiro' : ''),
+                'status' => $labels[$o->status] ?? $o->status,
+                'state' => $o->status,
+                'paid' => (bool) $o->paid,
+                'total' => $o->total() > 0 ? '$ '.number_format($o->total(), 0, ',', '.') : '',
+                'items' => $o->items->map(fn ($i) => $i->quantity.'× '.$i->name)->implode(', '),
+                'url' => route('panel', ['fecha' => $o->delivery_date->toDateString()]).'#o'.$o->id,
+            ])->values(),
+        ]);
+    }
+
     private function signature(): string
     {
         return md5(Order::max('updated_at').'|'.Order::count().'|'.OrderItem::max('updated_at').'|'.OrderItem::count());

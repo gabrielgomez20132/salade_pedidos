@@ -63,6 +63,25 @@ h1,h2,h3{font-family:'Barlow Condensed','Inter',sans-serif}
 .btn:hover{background:var(--gd)}.btn:active{transform:translateY(1px)}
 .btn.ghost{background:transparent;border:1px solid currentColor;color:var(--gd)}
 .btn.ghost:hover{background:rgba(31,107,67,.08)}
+.boardwrap{position:relative}
+.search{position:absolute;top:12px;right:24px;width:min(440px,38vw);z-index:4}
+.search .mag{position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:15px;pointer-events:none}
+.search input{width:100%;box-sizing:border-box;padding:10px 14px 10px 38px;border:1.5px solid #cfd8c9;border-radius:99px;background:#fff;font:15px/1.2 inherit;font-family:inherit;box-shadow:0 1px 3px rgba(23,79,51,.08)}
+.search input:focus{outline:0;border-color:var(--g);box-shadow:0 0 0 3px rgba(31,107,67,.18)}
+.sres{position:absolute;top:calc(100% + 6px);left:0;right:0;max-height:70vh;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 40px rgba(0,0,0,.22)}
+.sres[hidden]{display:none}
+.srow{display:block;padding:10px 14px;border-bottom:1px solid #eef2ec;color:inherit;text-decoration:none}
+.srow:hover,.srow:focus{background:#f1f7f2}
+.srow .s1{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.srow .s2{font-size:12.5px;color:#5d6b61;margin-top:2px}
+.srow .s3{font-size:12.5px;color:#8a6100;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st{font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:99px;background:#eef2ec;color:#34503f;flex:none}
+.st-nuevo{background:#fff3cd;color:#8a6100}.st-preparando{background:#dbeafe;color:#1e40af}.st-listo{background:#d8f0e0;color:#14663a}.st-cancelado{background:#fde2e2;color:#a12626}
+.snone{padding:14px;color:#5d6b61;font-size:14px}
+.card{scroll-margin-top:90px}
+.card.hl{animation:hl 3s ease-out}
+@keyframes hl{0%,60%{box-shadow:0 0 0 4px #f5c542,0 6px 20px rgba(245,197,66,.5)}100%{box-shadow:0 1px 3px rgba(23,79,51,.08)}}
+@media(max-width:900px){.search{position:static;width:auto;padding:12px 14px 0}.search .mag{top:calc(50% + 6px)}.sres{left:14px;right:14px}}
 #dlgRcp{border:0;border-radius:16px;padding:0;width:min(420px,94vw);max-height:90vh;box-shadow:0 20px 60px rgba(0,0,0,.35)}
 #dlgRcp::backdrop{background:rgba(15,25,20,.6)}
 #dlgRcp[open]{display:flex;flex-direction:column}

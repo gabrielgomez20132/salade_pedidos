@@ -20,6 +20,7 @@ Route::middleware(PanelAuth::class)->group(function () {
     Route::get('/panel', [PanelController::class, 'index'])->name('panel');
     Route::get('/panel/tablero', [PanelController::class, 'board'])->name('panel.board');
     Route::get('/panel/estado', [PanelController::class, 'estado'])->name('panel.estado');
+    Route::get('/panel/buscar', [PanelController::class, 'search'])->name('panel.search');
 
     Route::post('/pedidos', [PanelController::class, 'store'])->name('orders.store');
     Route::put('/pedidos/{order}', [PanelController::class, 'update'])->name('orders.update');

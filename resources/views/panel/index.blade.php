@@ -60,11 +60,66 @@
 
 <div id="alerts" aria-live="polite"></div>
 
-<main id="board" data-sig="{{ $signature }}">
-    @include('panel._board')
-</main>
+<div class="boardwrap">
+    <div class="search" id="search">
+        <span class="mag" aria-hidden="true">🔍</span>
+        <input type="search" id="q" placeholder="Buscar: nombre, teléfono, #pedido, plato…" autocomplete="off" aria-label="Buscar pedidos">
+        <div class="sres" id="sres" hidden></div>
+    </div>
+    <main id="board" data-sig="{{ $signature }}">
+        @include('panel._board')
+    </main>
+</div>
 
 <script>
+(function () {
+    const q = document.getElementById('q'), res = document.getElementById('sres'), box = document.getElementById('search');
+    let timer = null, seq = 0;
+    const esc = t => { const d = document.createElement('div'); d.textContent = t == null ? '' : t; return d.innerHTML; };
+    const hide = () => { res.hidden = true; };
+
+    async function run() {
+        const term = q.value.trim();
+        if (!term) { hide(); return; }
+        const my = ++seq;
+        try {
+            const r = await (await fetch('{{ route('panel.search') }}?q=' + encodeURIComponent(term), {headers: {'Accept': 'application/json'}})).json();
+            if (my !== seq) return;
+            if (!r.results.length) { res.innerHTML = '<div class="snone">Sin resultados para “' + esc(term) + '”</div>'; res.hidden = false; return; }
+            res.innerHTML = r.results.map(o =>
+                '<a class="srow" data-id="' + o.id + '" href="' + esc(o.url) + '">' +
+                '<div class="s1"><strong>#' + o.id + ' · ' + esc(o.name) + '</strong><span class="st st-' + o.state + '">' + esc(o.status) + '</span></div>' +
+                '<div class="s2">' + esc(o.date) + (o.time ? ' · ' + esc(o.time) : '') + (o.type ? ' · ' + esc(o.type) : '') +
+                (o.phone ? ' · 📱 ' + esc(o.phone) : '') + (o.total ? ' · ' + esc(o.total) : '') + (o.paid ? ' · 💲 Pagado' : '') + '</div>' +
+                (o.items ? '<div class="s3">' + esc(o.items) + '</div>' : '') + '</a>'
+            ).join('') + (r.more ? '<div class="snone">Hay más resultados: escribí algo más para acotar.</div>' : '');
+            res.hidden = false;
+        } catch (e) {}
+    }
+    q.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 250); });
+    q.addEventListener('focus', () => { if (q.value.trim() && res.innerHTML) res.hidden = false; });
+    q.addEventListener('keydown', e => {
+        if (e.key === 'Escape') { q.value = ''; hide(); q.blur(); }
+        if (e.key === 'Enter') { e.preventDefault(); const a = res.querySelector('.srow'); if (a) a.click(); else run(); }
+    });
+    function goTo(id) {
+        const c = document.getElementById('o' + id);
+        if (!c) { if (window.alertBox) window.alertBox('ℹ️ El pedido <strong>#' + id + '</strong> no aparece en el tablero (probablemente está cancelado).'); return; }
+        c.scrollIntoView({behavior: 'smooth', block: 'center', inline: 'center'});
+        c.classList.remove('hl'); void c.offsetWidth; c.classList.add('hl');
+        setTimeout(() => c.classList.remove('hl'), 3000);
+    }
+    res.addEventListener('click', e => {
+        const a = e.target.closest('.srow'); if (!a) return;
+        const u = new URL(a.href, location.href);
+        if (u.pathname + u.search === location.pathname + location.search) {   // misma fecha: no recarga, baja directo
+            e.preventDefault(); hide(); goTo(a.dataset.id);
+        } else { setTimeout(hide, 50); }                                      // otra fecha: navega y baja al cargar
+    });
+    const m = location.hash.match(/^#o(\d+)$/);
+    if (m) setTimeout(() => goTo(m[1]), 350);
+    document.addEventListener('click', e => { if (!box.contains(e.target)) hide(); });
+})();
 (function () {
     const dlg = document.getElementById('dlgRcp'), body = document.getElementById('rcpBody');
     document.addEventListener('click', e => {
@@ -97,6 +152,7 @@
         if (!flash) { let on = false; flash = setInterval(() => { document.title = (on = !on) ? '🔔 ¡Novedad! — Pedidos' : baseTitle; }, 900); }
         if (id) b.querySelector('.go')?.addEventListener('click', e => { e.preventDefault(); document.getElementById('o' + id)?.scrollIntoView({behavior: 'smooth', block: 'center'}); b.querySelector('.x').click(); });
     }
+    window.alertBox = alertBox;
     function stopFlash() { if (!alerts.children.length && flash) { clearInterval(flash); flash = null; document.title = baseTitle; } }
 
     function beep() {
