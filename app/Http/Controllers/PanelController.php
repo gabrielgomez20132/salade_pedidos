@@ -579,7 +579,8 @@ class PanelController extends Controller
         }
 
         $all = Order::with('items')
-            ->whereBetween('delivery_date', [$desde->toDateString(), $hasta->toDateString()])
+            ->whereDate('delivery_date', '>=', $desde->toDateString())
+            ->whereDate('delivery_date', '<=', $hasta->toDateString())
             ->orderBy('delivery_date')->get();
 
         $sold = $all->where('status', 'entregado');

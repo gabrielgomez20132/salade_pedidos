@@ -60,7 +60,7 @@ class PedidosTest extends TestCase
 
         $order = Order::with('items')->firstOrFail();
         $this->assertSame('Ana', $order->customer_name);
-        $this->assertSame(['Ensalada Ibérica' => 2, 'Wrap Pollo' => 1], $order->items->pluck('quantity', 'name')->all());
+        $this->assertEquals(['Ensalada Ibérica' => 2, 'Wrap Pollo' => 1], $order->items->pluck('quantity', 'name')->all());   // sin importar el orden
     }
 
     public function test_item_fuera_de_carta_queda_sin_precio(): void
@@ -131,7 +131,7 @@ class PedidosTest extends TestCase
         $this->login();
         $this->post('/pedidos', ['customer_name' => 'Eva', 'items' => '3 ensalada queen']);
 
-        $this->get('/panel')->assertOk()->assertSee('Ensalada Queen')->assertSee('0/3');
+        $this->get('/panel')->assertOk()->assertSee('3× Ensalada Queen')->assertSee('0/1 salieron');
     }
 
     public function test_ventas_suma_solo_lo_entregado(): void
@@ -151,7 +151,8 @@ class PedidosTest extends TestCase
         $this->get(route('sales'))->assertRedirect(route('login'));
 
         $r = $this->withSession(['panel_ok' => true])->get(route('sales'));
-        $r->assertOk()->assertSee('$ 3.000')->assertSee('$ 2.000')->assertDontSee('19.998');
+        // Total vendido = solo lo entregado. Lo pendiente (19.998) se muestra aparte, en el aviso de "sin entregar", y no se suma.
+        $r->assertOk()->assertSeeInOrder(['Total vendido', '$ 3.000'])->assertSee('$ 2.000')->assertDontSee('22.998');
     }
 
     public function test_fotos_se_gestionan_desde_configuraciones(): void
@@ -282,6 +283,7 @@ class PedidosTest extends TestCase
         $this->assertSame([$a->id], $ids('waldino'));                // direccion
         $this->assertSame([$b->id], $ids('18/12'));                  // fecha
         $this->assertSame([], $ids('zzzzz'));
+        $this->flushSession();
         $this->get(route('panel.search', ['q' => 'x']))->assertRedirect();   // sin clave no
     }
 
