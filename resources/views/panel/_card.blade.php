@@ -21,8 +21,8 @@
         @if ($order->delivery_type === 'envio') <span class="badge blue">🛵 Envío</span>
         @elseif ($order->delivery_type === 'retiro') <span class="badge blue">🛍️ Retiro</span> @endif
         @if ($order->paid) <span class="badge ok">💲 Pagado</span>
-        @elseif ($order->receipt_path) <span class="badge" style="background:#dbeafe;color:#1e40af">🧾 Comprobante recibido · verificar</span>
-        @elseif ($order->source === 'web') <span class="badge warn">Falta comprobante</span>
+        @elseif ($order->receipt_path) <span class="badge" style="background:#c9ecd6;color:#14532d">🧾 Comprobante recibido · verificar</span>
+        @elseif ($order->source === 'web') <span class="badge" style="background:#fde2e0;color:#9b1c13">Falta comprobante</span>
         @else <span class="badge warn">Sin pago</span> @endif
         @if ($order->receipt_path) <a class="badge ok js-rcp" href="{{ route('orders.receipt', $order) }}" data-title="Comprobante · #{{ $order->id }} {{ $order->displayName() }}" data-dl="{{ route('orders.receipt', ['order' => $order, 'descargar' => 1]) }}" data-pdf="{{ str_ends_with(strtolower($order->receipt_path), '.pdf') ? 1 : 0 }}" style="text-decoration:none">🧾 Ver comprobante</a> @endif
         @if ($total) <span class="badge {{ $doneCount === $total ? 'ok' : '' }}">{{ $doneCount }}/{{ $total }} salieron</span> @endif
