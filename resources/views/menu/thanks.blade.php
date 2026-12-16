@@ -70,7 +70,8 @@ h2{margin:0 0 6px;font-size:20px}
 
     <div class="card">
         <h2>Pago por transferencia</h2>
-        <p style="margin:0">Alias: <strong>{{ $shop['alias'] }}</strong><br>Titular: {{ $shop['titular'] }}</p>
+        <p style="margin:0">Alias: <strong id="aliasTxt">{{ $shop['alias'] }}</strong>
+            <button type="button" id="copyAlias" data-alias="{{ $shop['alias'] }}" style="margin-left:8px;border:1.5px solid #1f8a4c;background:#fff;color:#14532d;border-radius:99px;padding:4px 12px;font:600 13px system-ui,sans-serif;cursor:pointer">📋 Copiar alias</button><br>Titular: {{ $shop['titular'] }}</p>
         <p style="margin:10px 0 12px;color:#5d6b61;font-size:14px">Después de transferir, subí acá la captura del comprobante.</p>
 
         @if (session('receipt_ok') || $order->receipt_path)
@@ -119,6 +120,18 @@ try { localStorage.removeItem('salade_cart'); } catch (e) {}
     }
     cp.textContent = ok ? '¡Copiado!' : 'Mantené apretado el enlace para copiarlo';
     setTimeout(() => { cp.textContent = 'Copiar enlace'; }, 2200);
+  });
+})();
+(function () {
+  const ca = document.getElementById('copyAlias');
+  if (ca) ca.addEventListener('click', async () => {
+    const txt = ca.dataset.alias; let ok = false;
+    try { await navigator.clipboard.writeText(txt); ok = true; } catch (e) {
+      const t = document.createElement('textarea'); t.value = txt; t.style.position = 'fixed'; t.style.opacity = '0';
+      document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e2) {} t.remove();
+    }
+    ca.textContent = ok ? '✔ Alias copiado' : 'Mantené apretado el alias para copiarlo';
+    setTimeout(() => { ca.textContent = '📋 Copiar alias'; }, 2200);
   });
 })();
 (function () {
