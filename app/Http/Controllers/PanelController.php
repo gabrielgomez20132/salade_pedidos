@@ -187,6 +187,8 @@ class PanelController extends Controller
                     // los pendientes de días anteriores siguen apareciendo hoy
                     $q->orWhere(fn ($o) => $o->whereDate('delivery_date', '<', today())
                         ->whereNotIn('status', ['entregado', 'cancelado']));
+                    // lo que se entrego hoy sigue viendose en Entregados aunque el pedido fuera de otro dia
+                    $q->orWhere(fn ($o) => $o->where('status', 'entregado')->whereDate('delivered_at', today()));
                 }
             })
             ->get();

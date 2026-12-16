@@ -23,8 +23,6 @@
 .kitems li.done .kchk{background:var(--g)}
 .kname{font-size:21px;line-height:1.25}
 .kname em{display:block;color:#8a6100;font-size:17px;font-style:normal;font-weight:600;margin-top:2px}
-.kdone{width:100%;margin-top:12px;padding:15px;border-radius:14px;border:2px solid var(--g);background:#fff;color:var(--g);font:700 19px Inter,sans-serif;cursor:pointer}
-.kdone.all{background:var(--g);color:#fff}
 .kitems li.done .kname{text-decoration:line-through;color:#8a958d}
 .sound{background:rgba(255,255,255,.18);color:#fff;border:1.5px solid rgba(255,255,255,.7);border-radius:99px;padding:6px 14px;font:600 14px Inter,sans-serif;cursor:pointer}
 @media(max-width:700px){.kwrap{padding:10px 12px 40px}.kgrid{grid-template-columns:1fr}}

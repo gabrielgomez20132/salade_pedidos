@@ -56,7 +56,7 @@
 <dialog id="dlgRcp">
     <div class="rhead"><strong id="rcpTitle">Comprobante</strong><button type="button" class="rx" id="rcpClose" aria-label="Cerrar">✕</button></div>
     <div class="rbody" id="rcpBody"></div>
-    <div class="rfoot"><a class="btn" id="rcpDl" href="#">⬇ Descargar</a><button type="button" class="btn ghost" id="rcpClose2">Cerrar</button></div>
+    <div class="rfoot"><button type="button" class="btn ghost" id="rcpZoom">🔍 Ampliar</button><a class="btn" id="rcpDl" href="#">⬇ Descargar</a><button type="button" class="btn ghost" id="rcpClose2">Cerrar</button></div>
 </dialog>
 
 <div id="alerts" aria-live="polite"></div>
@@ -134,9 +134,14 @@
         body.innerHTML = a.dataset.pdf === '1'
             ? '<iframe src="' + a.href + '"></iframe>'
             : '<img src="' + a.href + '" alt="Comprobante">';
+        setZoom(false); zoomBtn.hidden = a.dataset.pdf === '1';
         dlg.showModal();
     });
-    const close = () => { dlg.close(); body.innerHTML = ''; };
+    const zoomBtn = document.getElementById('rcpZoom');
+    const setZoom = on => { body.classList.toggle('zoomed', on); zoomBtn.textContent = on ? '🔍 Reducir' : '🔍 Ampliar'; if (!on) body.scrollTo(0, 0); };
+    zoomBtn.onclick = () => setZoom(!body.classList.contains('zoomed'));
+    body.addEventListener('click', e => { if (e.target.tagName === 'IMG') setZoom(!body.classList.contains('zoomed')); });
+    const close = () => { dlg.close(); body.innerHTML = ''; setZoom(false); };
     document.getElementById('rcpClose').onclick = close;
     document.getElementById('rcpClose2').onclick = close;
     dlg.addEventListener('click', e => { if (e.target === dlg) close(); });

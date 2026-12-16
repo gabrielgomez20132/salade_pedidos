@@ -1,3 +1,10 @@
+<style>
+.kdone{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin-top:14px;padding:16px 18px;border-radius:16px;border:2px solid #1f6b43;background:#f1f8f3;color:#1f6b43;font:700 20px/1 'Inter',system-ui,sans-serif;cursor:pointer;-webkit-appearance:none;appearance:none;transition:transform .1s,box-shadow .15s}
+.kdone:active{transform:scale(.98)}
+.kdone .ck{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;border:2px solid currentColor;font-size:17px}
+.kdone.all{background:linear-gradient(135deg,#1f6b43,#26794d);border-color:#1f6b43;color:#fff;box-shadow:0 6px 16px rgba(31,107,67,.35)}
+.kdone.all .ck{background:#fff;color:#1f6b43;border-color:#fff}
+</style>
 @if (count($summary))
     <div class="kchips">
         @foreach ($summary as $row)
@@ -44,7 +51,7 @@
                 </ul>
                 <form method="post" action="{{ route('orders.status', $order) }}" @if ($done < $total) onsubmit="return confirm('Faltan platos por tildar. ¿Marcar el pedido como listo igual?')" @endif>@csrf
                     <input type="hidden" name="status" value="listo">
-                    <button class="kdone {{ $done === $total ? 'all' : '' }}">✔ Pedido listo</button>
+                    <button class="kdone {{ $done === $total ? 'all' : '' }}"><span class="ck">✓</span> Pedido listo</button>
                 </form>
             </article>
         @endforeach

@@ -326,4 +326,18 @@ class PedidosTest extends TestCase
             ->assertDontSee('Pendiente Pepe')->assertDontSee('Lista Luz')->assertDontSee('Entregado Eva')
             ->assertDontSee('Ventas')->assertDontSee('Configuraciones');
     }
+
+    public function test_pedido_atrasado_entregado_hoy_aparece_en_entregados(): void
+    {
+        \Illuminate\Support\Carbon::setTestNow('2026-12-16 10:00:00');
+        $o = Order::create(['customer_name' => 'Atrasado Ana', 'status' => 'listo', 'scheduled_time' => '21:30',
+            'delivery_date' => '2026-12-15', 'source' => 'manual']);
+        $panel = $this->withSession(['panel_ok' => true]);
+        $panel->get(route('panel'))->assertSee('Atrasado Ana');          // sigue pendiente de entregar: se ve hoy
+
+        $panel->post(route('orders.status', $o), ['status' => 'entregado'])->assertRedirect();
+        $this->assertNotNull($o->fresh()->delivered_at);
+        $panel->get(route('panel'))->assertSee('Atrasado Ana');          // y queda en Entregados, no desaparece
+        \Illuminate\Support\Carbon::setTestNow();
+    }
 }
