@@ -52,6 +52,12 @@
     </details>
 </section>
 
+<dialog id="dlgRcp">
+    <div class="rhead"><strong id="rcpTitle">Comprobante</strong><button type="button" class="rx" id="rcpClose" aria-label="Cerrar">✕</button></div>
+    <div class="rbody" id="rcpBody"></div>
+    <div class="rfoot"><a class="btn" id="rcpDl" href="#">⬇ Descargar</a><button type="button" class="btn ghost" id="rcpClose2">Cerrar</button></div>
+</dialog>
+
 <div id="alerts" aria-live="polite"></div>
 
 <main id="board" data-sig="{{ $signature }}">
@@ -59,6 +65,24 @@
 </main>
 
 <script>
+(function () {
+    const dlg = document.getElementById('dlgRcp'), body = document.getElementById('rcpBody');
+    document.addEventListener('click', e => {
+        const a = e.target.closest('.js-rcp'); if (!a) return;
+        e.preventDefault();
+        document.getElementById('rcpTitle').textContent = a.dataset.title;
+        document.getElementById('rcpDl').href = a.dataset.dl;
+        body.innerHTML = a.dataset.pdf === '1'
+            ? '<iframe src="' + a.href + '"></iframe>'
+            : '<img src="' + a.href + '" alt="Comprobante">';
+        dlg.showModal();
+    });
+    const close = () => { dlg.close(); body.innerHTML = ''; };
+    document.getElementById('rcpClose').onclick = close;
+    document.getElementById('rcpClose2').onclick = close;
+    dlg.addEventListener('click', e => { if (e.target === dlg) close(); });
+    dlg.addEventListener('close', () => { body.innerHTML = ''; });
+})();
 (function () {
     const board = document.getElementById('board');
     let sig = board.dataset.sig, orders = null, receipt = null;

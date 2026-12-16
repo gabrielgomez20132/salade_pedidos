@@ -507,10 +507,17 @@ class PanelController extends Controller
     }
 
     /** Muestra el comprobante que subió el cliente (solo con sesión del panel). */
-    public function receipt(Order $order)
+    public function receipt(Request $request, Order $order)
     {
-        abort_unless($order->receipt_path && \Illuminate\Support\Facades\Storage::disk('local')->exists($order->receipt_path), 404);
+        $disk = \Illuminate\Support\Facades\Storage::disk('local');
+        abort_unless($order->receipt_path && $disk->exists($order->receipt_path), 404);
 
-        return \Illuminate\Support\Facades\Storage::disk('local')->response($order->receipt_path);
+        if ($request->boolean('descargar')) {
+            $ext = pathinfo($order->receipt_path, PATHINFO_EXTENSION) ?: 'jpg';
+
+            return $disk->download($order->receipt_path, 'comprobante-pedido-'.$order->id.'.'.$ext);
+        }
+
+        return $disk->response($order->receipt_path);
     }
 }

@@ -246,4 +246,18 @@ class PedidosTest extends TestCase
             'receipt_path' => 'comprobantes/x.jpg', 'receipt_at' => now()]);
         $panel->getJson(route('panel.estado'))->assertJson(['receipt_id' => $o->id])->assertJsonPath('receipt_who', '#'.$o->id.' · Laura');
     }
+
+    public function test_comprobante_se_puede_ver_y_descargar_solo_en_el_panel(): void
+    {
+        \Illuminate\Support\Facades\Storage::disk('local')->put('comprobantes/t.png', 'x');
+        $o = \App\Models\Order::create(['customer_name' => 'Laura', 'delivery_date' => now()->toDateString(), 'source' => 'web',
+            'receipt_path' => 'comprobantes/t.png', 'receipt_at' => now()]);
+
+        $this->get(route('orders.receipt', $o))->assertRedirect();   // sin clave no se ve
+        $panel = $this->withSession(['panel_ok' => true]);
+        $panel->get(route('orders.receipt', $o))->assertOk();
+        $panel->get(route('orders.receipt', ['order' => $o, 'descargar' => 1]))->assertOk()
+            ->assertHeader('content-disposition', 'attachment; filename=comprobante-pedido-'.$o->id.'.png');
+        \Illuminate\Support\Facades\Storage::disk('local')->delete('comprobantes/t.png');
+    }
 }
