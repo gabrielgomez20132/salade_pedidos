@@ -47,7 +47,7 @@ class MenuController extends Controller
         return view('menu.index', [
             'categories' => $categories,
             'times' => $this->timeSlots(),
-            'shop' => config('salade'),
+            'shop' => \App\Models\Setting::shopConfig(),
             'serverDate' => now()->toDateString(),
             'serverMinutes' => now()->hour * 60 + now()->minute,
         ]);
@@ -173,7 +173,7 @@ class MenuController extends Controller
             'order' => $order,
             'mapsUrl' => \App\Models\Setting::shopMapsUrl(),
             'waUrl' => $number ? 'https://wa.me/'.$number.'?text='.rawurlencode($text) : null,
-            'shop' => config('salade'),
+            'shop' => \App\Models\Setting::shopConfig(),
         ]);
     }
 

@@ -188,6 +188,18 @@ class PedidosTest extends TestCase
             ->assertSee('Comparado con el período anterior');
     }
 
+    public function test_alias_y_titular_se_cambian_desde_configuraciones(): void
+    {
+        $this->withSession(['panel_ok' => true])->post(route('settings.save'), ['alias' => 'otro.alias.nuevo', 'titular' => 'Ana Perez'])->assertSessionHasNoErrors();
+        $this->withSession(['panel_ok' => true])->get(route('settings'))->assertSee('otro.alias.nuevo')->assertSee('Ana Perez');
+        $this->get('/')->assertSee('otro.alias.nuevo')->assertDontSee('salade.gourmet');
+
+        $this->withSession(['panel_ok' => true])->post(route('settings.save'), ['alias' => 'con espacios'])->assertSessionHasErrors('alias');
+
+        $this->withSession(['panel_ok' => true])->post(route('settings.save'), ['alias' => '', 'titular' => ''])->assertSessionHasNoErrors();
+        $this->get('/')->assertSee('salade.gourmet');
+    }
+
     public function test_fotos_se_gestionan_desde_configuraciones(): void
     {
         $p = \App\Models\Product::where('name', 'Ensalada Ibérica')->firstOrFail();

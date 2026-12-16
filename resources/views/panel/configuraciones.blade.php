@@ -53,6 +53,15 @@
         </div>
         @error('maps_url')<div class="err">{{ $message }}</div>@enderror
 
+        <label for="alias" style="margin-top:14px">💳 Alias para transferencias</label>
+        <p class="meta">Es el alias que ven los clientes en la carta y en "Gracias" (con el botón para copiarlo). Sin espacios.</p>
+        <input type="text" id="alias" name="alias" value="{{ old('alias', $alias) }}" placeholder="Ej: salade.gourmet" maxlength="60" autocomplete="off" autocapitalize="none" spellcheck="false">
+        @error('alias')<div class="err">{{ $message }}</div>@enderror
+
+        <label for="titular" style="margin-top:14px">👤 Titular de la cuenta</label>
+        <input type="text" id="titular" name="titular" value="{{ old('titular', $titular) }}" placeholder="Nombre y apellido" maxlength="100" autocomplete="off">
+        @error('titular')<div class="err">{{ $message }}</div>@enderror
+
         <button class="btn" style="margin-top:14px">Guardar datos del local</button>
     </form>
 

@@ -478,6 +478,8 @@ class PanelController extends Controller
         return view('panel.configuraciones', [
             'whatsapp' => \App\Models\Setting::shopWhatsapp(),
             'mapsUrl' => \App\Models\Setting::shopMapsUrl(),
+            'alias' => \App\Models\Setting::shopAlias(),
+            'titular' => \App\Models\Setting::shopTitular(),
             'products' => Product::where('category', '!=', 'plan')->orderBy('sort')->get()->groupBy('category'),
         ]);
     }
@@ -487,7 +489,11 @@ class PanelController extends Controller
         $request->validate([
             'whatsapp' => ['nullable', 'string', 'max:40'],
             'maps_url' => ['nullable', 'string', 'max:300', 'url:https'],
+            'alias' => ['nullable', 'string', 'max:60', 'regex:/^[A-Za-z0-9._\\-]+$/'],
+            'titular' => ['nullable', 'string', 'max:100'],
         ], [
+            'alias.regex' => 'El alias solo puede tener letras, números, puntos y guiones, sin espacios.',
+            'alias.max' => 'El alias es demasiado largo.',
             'whatsapp.max' => 'El número es demasiado largo.',
             'maps_url.url' => 'El enlace tiene que empezar con https:// (copialo desde Google Maps, botón Compartir).',
             'maps_url.max' => 'El enlace es demasiado largo.',
@@ -509,6 +515,15 @@ class PanelController extends Controller
         if ($request->has('maps_url')) {
             $url = trim((string) $request->input('maps_url'));
             \App\Models\Setting::put('maps_url', $url === '' ? null : $url);   // vacio = el de config/salade.php
+        }
+
+        if ($request->has('alias')) {
+            $a = trim((string) $request->input('alias'));
+            \App\Models\Setting::put('alias', $a === '' ? null : $a);   // vacio = el del .env
+        }
+        if ($request->has('titular')) {
+            $t = trim((string) $request->input('titular'));
+            \App\Models\Setting::put('titular', $t === '' ? null : $t);
         }
 
         return back()->with('ok', 'Datos del local guardados.');

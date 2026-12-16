@@ -43,6 +43,24 @@ class Setting extends Model
         return (string) static::get('maps_url', config('salade.maps_url'));
     }
 
+    /** Alias de transferencia: el cargado en el panel o, si no hay, el del .env. */
+    public static function shopAlias(): string
+    {
+        return (string) static::get('alias', config('salade.alias'));
+    }
+
+    /** Titular de la cuenta: el cargado en el panel o, si no hay, el del .env. */
+    public static function shopTitular(): string
+    {
+        return (string) static::get('titular', config('salade.titular'));
+    }
+
+    /** config/salade.php con los datos que se editan desde el panel ya aplicados. */
+    public static function shopConfig(): array
+    {
+        return array_merge(config('salade'), ['alias' => static::shopAlias(), 'titular' => static::shopTitular()]);
+    }
+
     /** Deja solo digitos y completa el codigo de Argentina (549) si falta. */
     public static function normalizePhone(string $raw): string
     {
