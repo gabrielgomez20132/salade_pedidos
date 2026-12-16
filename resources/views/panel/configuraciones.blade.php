@@ -53,15 +53,24 @@
         </div>
         @error('maps_url')<div class="err">{{ $message }}</div>@enderror
 
-        <label for="alias" style="margin-top:14px">💳 Alias para transferencias</label>
-        <p class="meta">Es el alias que ven los clientes en la carta y en "Gracias" (con el botón para copiarlo). Sin espacios.</p>
-        <input type="text" id="alias" name="alias" value="{{ old('alias', $alias) }}" placeholder="Ej: salade.gourmet" maxlength="60" autocomplete="off" autocapitalize="none" spellcheck="false">
+        <div style="border-top:1.5px dashed var(--line);margin:26px 0 16px"></div>
+        <h3 style="font-size:15px;color:var(--gd);margin:0 0 4px">💳 Datos para transferencias</h3>
+        <p class="meta" style="margin-top:0">Lo ven los clientes en la carta y en "Gracias" para pagar.</p>
+
+        <label for="alias" style="margin-top:10px">Alias</label>
+        <p class="meta">Se muestra con un botón para copiarlo. Sin espacios.</p>
+        <div class="frow">
+            <input type="text" id="alias" name="alias" value="{{ old('alias', $alias) }}" placeholder="Ej: salade.gourmet" maxlength="60" autocomplete="off" autocapitalize="none" spellcheck="false">
+        </div>
         @error('alias')<div class="err">{{ $message }}</div>@enderror
 
-        <label for="titular" style="margin-top:14px">👤 Titular de la cuenta</label>
-        <input type="text" id="titular" name="titular" value="{{ old('titular', $titular) }}" placeholder="Nombre y apellido" maxlength="100" autocomplete="off">
+        <label for="titular" style="margin-top:14px">Titular de la cuenta</label>
+        <div class="frow">
+            <input type="text" id="titular" name="titular" value="{{ old('titular', $titular) }}" placeholder="Nombre y apellido" maxlength="100" autocomplete="off">
+        </div>
         @error('titular')<div class="err">{{ $message }}</div>@enderror
 
+        <div style="border-top:1.5px dashed var(--line);margin:26px 0 4px"></div>
         <button class="btn" style="margin-top:14px">Guardar datos del local</button>
     </form>
 
