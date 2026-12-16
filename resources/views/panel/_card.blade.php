@@ -18,7 +18,6 @@
     </div>
 
     <div>
-        @if ($order->source === 'web') <span class="badge ok">Carta web</span> @endif
         @if ($order->delivery_type === 'envio') <span class="badge blue">🛵 Envío</span>
         @elseif ($order->delivery_type === 'retiro') <span class="badge blue">🛍️ Retiro</span> @endif
         @if ($order->paid) <span class="badge ok">💲 Pagado</span>
