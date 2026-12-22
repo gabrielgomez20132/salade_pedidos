@@ -395,8 +395,12 @@ const zoneNow = () => { const f = document.getElementById('orderForm'); if (!f |
 const grand = () => total() + (zoneNow() ? zoneNow().price : 0);
 function updateFee() {
   const z = zoneNow();
-  $('feeRow').hidden = !z; $('feeRow').style.display = z ? 'flex' : 'none';
-  $('feeRow').innerHTML = z ? '<span>Envío · ' + esc(z.name) + '</span><span class="price">' + money(z.price) + '</span>' : '';
+  const pending = !z && MAP && form.delivery_type.value === 'envio';
+  const show = !!z || pending;
+  $('feeRow').hidden = !show; $('feeRow').style.display = show ? 'flex' : 'none';
+  if (z) $('feeRow').innerHTML = '<span>Envío · ' + esc(z.name) + '</span><span class="price">' + money(z.price) + '</span>';
+  else if (pending) $('feeRow').innerHTML = '<span>Envío</span><span style="font-size:13px;color:var(--mut);text-align:right">' + (mapPoint ? 'fuera de la zona de envío' : 'se calcula al ubicar tu dirección') + '</span>';
+  else $('feeRow').innerHTML = '';
   $('cTotal').textContent = money(grand());
 }
 const count = () => cart.reduce((s, l) => s + l.qty, 0);
@@ -470,10 +474,13 @@ function mapStatus() {
   else { m.style.color = '#b3261e'; m.textContent = 'Ese punto queda fuera de nuestra zona de envío. Escribinos por WhatsApp y lo vemos.'; }
 }
 let addrAuto = true;   // la direccion la completo el mapa (no la escribio el cliente)
+let locating = false, locTimer = null;
 async function locateTyped() {
+  if (locating) return;
   const addr = $('address').value.trim(), barrio = $('neighborhood').value.trim();
   if (addr.length < 4) { $('mapMsg').style.color = '#b3261e'; $('mapMsg').textContent = 'Escribí tu dirección (calle y número) y volvé a tocar «Ubicar en el mapa».'; $('address').focus(); return; }
   if (!leafletMap) { initMap(); setTimeout(locateTyped, 600); return; }
+  locating = true;
   const btn = $('locateBtn'); btn.disabled = true; btn.textContent = 'Buscando…';
   const city = 'San Fernando del Valle de Catamarca, Catamarca, Argentina';
   const tries = [addr + ', ' + city, addr + ', ' + (barrio ? barrio + ', ' : '') + city];
@@ -488,7 +495,7 @@ async function locateTyped() {
       }
     } catch (e) { /* sin internet: cae al aviso de abajo */ }
   }
-  btn.disabled = false; btn.textContent = '📍 Ubicar en el mapa';
+  btn.disabled = false; btn.textContent = '📍 Ubicar en el mapa'; locating = false;
   if (hit) {
     leafletMap.setView([hit.la, hit.lo], 17);
     setPin(hit.la, hit.lo, false);
@@ -583,9 +590,11 @@ placeFab(); addEventListener('scroll', queueFab, { passive: true }); addEventLis
 if (window.ResizeObserver && tabsBar) new ResizeObserver(queueFab).observe(tabsBar);
 if (MAP) {
   $('locateBtn').addEventListener('click', locateTyped);
-  $('address').addEventListener('input', () => { addrAuto = false; });
+  $('address').addEventListener('input', () => {
+    addrAuto = false; clearTimeout(locTimer);
+    if ($('address').value.trim().length >= 6) locTimer = setTimeout(locateTyped, 1300);   // busca solo cuando deja de escribir
+  });
   $('address').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); locateTyped(); } });
-  $('address').addEventListener('change', () => { if (!mapPoint && $('address').value.trim().length >= 6) locateTyped(); });
 }
 toggleAddr(); render();
 if (SERVER_ERRORS && cart.length) $('dlgCart').showModal();

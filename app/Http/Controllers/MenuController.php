@@ -175,7 +175,7 @@ class MenuController extends Controller
             }
         }
 
-        $order = DB::transaction(function () use ($data, $date, $lines, $zone) {
+        $order = DB::transaction(function () use ($data, $date, $lines, $zone, $point) {
             $order = Order::create([
                 'customer_name' => $data['customer_name'],
                 'phone' => $data['phone'],
