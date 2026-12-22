@@ -31,6 +31,7 @@
             <h4>1 · ¿Qué pidió?</h4>
             @foreach ($menu as $cat)
                 <div class="ncat">{{ $cat['label'] }}</div>
+                <div class="ngrid">
                 @foreach ($cat['products'] as $p)
                     <div class="nprod" data-price="{{ $p->price }}">
                         <span class="nn">{{ $p->name }}</span>
@@ -42,6 +43,7 @@
                         </span>
                     </div>
                 @endforeach
+                </div>
             @endforeach
             <input name="notes" value="{{ old('notes') }}" maxlength="500" placeholder="Aclaraciones (ej: ibérica sin tomate, sin cebolla…)" style="margin-top:8px;width:100%">
 
@@ -84,17 +86,23 @@
         </form>
         <style>
             .nf h4{margin:14px 0 6px;font:700 14px 'Nunito','Inter',sans-serif;color:var(--gd)}
-            .ncat{margin:10px 0 4px;font:700 12px 'Inter',sans-serif;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
-            .nprod{display:flex;align-items:center;gap:10px;padding:6px 8px;border:1px solid var(--line);border-radius:10px;margin-bottom:5px}
+            .ncat{margin:8px 0 4px;font:700 12px 'Inter',sans-serif;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+            .ngrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+            .nprod{display:flex;flex-direction:column;gap:4px;padding:6px 8px;border:1px solid var(--line);border-radius:9px}
             .nprod.on{background:#eef7f0;border-color:var(--g)}
-            .nprod .nn{flex:1;min-width:0}
-            .nprod .np{color:var(--mut);font-size:13px;white-space:nowrap}
-            .nstep{display:inline-flex;align-items:center;gap:4px}
-            .nstep button{width:34px;height:34px;border-radius:50%;border:1px solid var(--g);background:#fff;color:var(--g);font:700 20px/1 'Inter',sans-serif;cursor:pointer;padding:0}
+            .nprod .nn{font-size:13px;font-weight:600;line-height:1.2;min-height:2.4em;display:flex;align-items:center}
+            .nprod .np{color:var(--mut);font-size:12px;white-space:nowrap}
+            .nprod{position:relative}
+            .nprod .np{position:absolute;top:6px;right:8px}
+            .nprod .nn{padding-right:52px}
+            .nstep{display:inline-flex;align-items:center;justify-content:space-between;gap:3px}
+            .nstep button{width:28px;height:28px;border-radius:50%;border:1px solid var(--g);background:#fff;color:var(--g);font:700 17px/1 'Inter',sans-serif;cursor:pointer;padding:0}
             .nstep button.nplus{background:var(--g);color:#fff}
-            .nstep input{width:44px;text-align:center;padding:6px 2px;font-weight:700}
+            .nstep input{width:100%;min-width:0;text-align:center;padding:3px 0;font-weight:700;height:28px;box-sizing:border-box}
             .nstep input::-webkit-outer-spin-button,.nstep input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
             .nstep input[type=number]{-moz-appearance:textfield}
+            @media(max-width:900px){.ngrid{grid-template-columns:repeat(3,1fr)}}
+            @media(max-width:600px){.ngrid{grid-template-columns:repeat(2,1fr)}}
             .ntype{display:flex;gap:10px;margin-bottom:8px}
             .ntype label{flex:1}
             .ntype input{position:absolute;opacity:0;pointer-events:none}
