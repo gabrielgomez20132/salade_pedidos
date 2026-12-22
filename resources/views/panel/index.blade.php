@@ -29,22 +29,10 @@
             @endif
 
             <h4>1 · ¿Qué pidió?</h4>
-            @foreach ($menu as $cat)
-                <div class="ncat">{{ $cat['label'] }}</div>
-                <div class="ngrid">
-                @foreach ($cat['products'] as $p)
-                    <div class="nprod" data-price="{{ $p->price }}">
-                        <span class="nn">{{ $p->name }}</span>
-                        <span class="np">$ {{ number_format($p->price, 0, ',', '.') }}</span>
-                        <span class="nstep">
-                            <button type="button" class="nminus" aria-label="Quitar uno">−</button>
-                            <input type="number" name="qty[{{ $p->id }}]" value="{{ old('qty.'.$p->id, 0) }}" min="0" max="50" inputmode="numeric" aria-label="Cantidad de {{ $p->name }}">
-                            <button type="button" class="nplus" aria-label="Agregar uno">+</button>
-                        </span>
-                    </div>
-                @endforeach
-                </div>
-            @endforeach
+            <div class="npickrow">
+                <button type="button" class="btn" id="nPick">🛒 Elegir productos</button>
+                <span id="nSummary" class="nsum">Todavía no elegiste nada</span>
+            </div>
             <input name="notes" value="{{ old('notes') }}" maxlength="500" placeholder="Aclaraciones (ej: ibérica sin tomate, sin cebolla…)" style="margin-top:8px;width:100%">
 
             <h4>2 · ¿Quién es?</h4>
@@ -83,12 +71,45 @@
                 <div class="ntotal">Total: <strong id="nTotal">$ 0</strong><small id="nSub"></small></div>
                 <button class="btn">Guardar pedido</button>
             </div>
+            <dialog id="dlgPick">
+                <div class="phead"><strong>🛒 Elegí los productos</strong><button type="button" class="px" id="nPickX" aria-label="Cerrar">✕</button></div>
+                <div class="pbody">
+                    @foreach ($menu as $cat)
+                <div class="ncat">{{ $cat['label'] }}</div>
+                <div class="ngrid">
+                @foreach ($cat['products'] as $p)
+                    <div class="nprod" data-price="{{ $p->price }}">
+                        <span class="nn">{{ $p->name }}</span>
+                        <span class="np">$ {{ number_format($p->price, 0, ',', '.') }}</span>
+                        <span class="nstep">
+                            <button type="button" class="nminus" aria-label="Quitar uno">−</button>
+                            <input type="number" name="qty[{{ $p->id }}]" value="{{ old('qty.'.$p->id, 0) }}" min="0" max="50" inputmode="numeric" aria-label="Cantidad de {{ $p->name }}">
+                            <button type="button" class="nplus" aria-label="Agregar uno">+</button>
+                        </span>
+                    </div>
+                @endforeach
+                </div>
+            @endforeach
+                </div>
+                <div class="pfoot"><span class="ptot">Subtotal: <strong id="nPickTot">$ 0</strong></span><button type="button" class="btn" id="nPickOk">Listo ✔</button></div>
+            </dialog>
+            
         </form>
         <style>
-            .nf{max-width:960px}
-            .nf h4{margin:14px 0 6px;font:700 14px 'Nunito','Inter',sans-serif;color:var(--gd)}
+                        .nf h4{margin:14px 0 6px;font:700 14px 'Nunito','Inter',sans-serif;color:var(--gd)}
             .ncat{display:inline-block;margin:10px 0 5px;padding:3px 12px;border-radius:999px;font:800 12px 'Inter',sans-serif;letter-spacing:.04em;text-transform:uppercase;background:#dff1e4;color:#2f8a57}
-            .ngrid{--cb:#dff1e4;--cl:#7bc496}
+            .ngrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;--cb:#dff1e4;--cl:#7bc496}
+            .npickrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+            .nsum{flex:1;min-width:200px;font-size:14px;color:var(--mut)}.nsum.has{color:var(--tx);font-weight:600}
+            #dlgPick{width:min(1150px,95vw);max-height:92vh;border:0;border-radius:16px;padding:0;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+            #dlgPick[open]{display:flex;flex-direction:column}
+            #dlgPick::backdrop{background:rgba(20,35,25,.55)}
+            #dlgPick .phead{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:1px solid var(--line);font-size:17px}
+            #dlgPick .px{border:0;background:none;font-size:20px;cursor:pointer;color:var(--mut)}
+            #dlgPick .pbody{padding:6px 20px 14px;overflow:auto;flex:1}
+            #dlgPick .pfoot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 20px;border-top:1px solid var(--line);background:#f7faf5}
+            #dlgPick .ptot{font-size:18px}
+            #dlgPick .pfoot .btn{padding:11px 28px;font-size:16px}
             .nprod{display:flex;flex-direction:column;gap:3px;padding:5px 8px;border:1px solid var(--line);border-left:4px solid var(--cl,var(--line));border-radius:9px}
             .nprod.on{background:var(--cb,#eef7f0);border-color:var(--cl,var(--g))}
             .nprod .nn{font-size:13px;font-weight:600;line-height:1.2;min-height:2.4em;display:flex;align-items:center}
@@ -127,6 +148,9 @@
                 rows.forEach(function(r){var q=parseInt(r.querySelector('input').value,10)||0;
                     r.classList.toggle('on',q>0);items+=q*parseInt(r.dataset.price,10);units+=q});
                 var ship=isEnvio()?(parseInt(fee.value,10)||0):0;
+                var names=[];rows.forEach(function(r){var q=parseInt(r.querySelector('input').value,10)||0;if(q>0)names.push(q+'× '+r.querySelector('.nn').textContent.trim())});
+                var sm=document.getElementById('nSummary');sm.textContent=names.length?names.join('  ·  '):'Todavía no elegiste nada';sm.classList.toggle('has',names.length>0);
+                document.getElementById('nPickTot').textContent=money(items);
                 document.getElementById('nTotal').textContent=money(items+ship);
                 document.getElementById('nSub').textContent=units?(units+' producto'+(units>1?'s':'')+' · '+money(items)+(ship?' + envío '+money(ship):'')):'Elegí los productos con + y −';
             }
@@ -139,6 +163,11 @@
             f.addEventListener('input',calc);
             f.querySelectorAll('input[name=delivery_type]').forEach(function(r){r.addEventListener('change',toggle)});
             zone.addEventListener('change',function(){var o=zone.selectedOptions[0];fee.value=(o&&o.dataset.price)?o.dataset.price:'';calc()});
+            var dlg=document.getElementById('dlgPick');
+            document.getElementById('nPick').addEventListener('click',function(){dlg.showModal()});
+            ['nPickX','nPickOk'].forEach(function(id){document.getElementById(id).addEventListener('click',function(){dlg.close()})});
+            dlg.addEventListener('click',function(e){if(e.target===dlg)dlg.close()});
+            dlg.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();dlg.close()}});
             toggle();
         })();
         </script>
