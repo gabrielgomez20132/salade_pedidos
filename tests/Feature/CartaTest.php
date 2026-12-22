@@ -260,7 +260,7 @@ class CartaTest extends TestCase
 
         // encendido: aparece el mapa y desaparece el selector
         \App\Models\Setting::put('map_enabled', '1');
-        $this->get('/')->assertOk()->assertSee('id="mapEl"', false)->assertDontSee('id="delivery_zone_id"', false);
+        $this->get('/')->assertOk()->assertSee('id="mapEl"', false)->assertSee('id="locateBtn"', false)->assertDontSee('id="delivery_zone_id"', false);
 
         $envio = fn (float $dLat, array $over = []) => $this->payload($cart, [
             'delivery_type' => 'envio', 'address' => 'Calle 1', 'lat' => $c['lat'] + $dLat, 'lng' => $c['lng'],

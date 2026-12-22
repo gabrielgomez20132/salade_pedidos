@@ -120,7 +120,7 @@
                 document.getElementById('cfgLat').value=pin.getLatLng().lat.toFixed(6);document.getElementById('cfgLng').value=pin.getLatLng().lng.toFixed(6);
                 document.getElementById('cfgMapMsg').textContent=zones.length?'Centro marcado. Recordá tocar «Guardar zonas de envío».':'Cargá el radio de al menos una zona para ver los círculos.'}
             m.on('click',function(e){pin.setLatLng(e.latlng);draw()});pin.on('dragend',draw);draw();
-            if(zones.length){var far=Math.max.apply(null,zones.map(function(z){return z.r}));m.fitBounds(L.circle(pin.getLatLng(),{radius:far*1.1}).getBounds())}
+            if(rings.length){var big=rings.reduce(function(a,c){return c.getRadius()>a.getRadius()?c:a});m.fitBounds(big.getBounds(),{padding:[10,10]})}
         })();
         </script>
         @if ($errors->has('zones.*') || $errors->has('new.*'))<div class="err">{{ $errors->first() }}</div>@endif

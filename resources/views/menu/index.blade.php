@@ -235,16 +235,18 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:26px 16px 10px;
                     <label><input type="radio" name="delivery_type" value="envio" @checked(old('delivery_type') === 'envio')><span>Envío<small>zona centro</small></span></label>
                 </div>
                 <p class="hint" style="margin-top:8px" id="retiroHint">Retirás en {{ $shop['address'] }}.</p>
-                <p class="hint" style="margin-top:8px" id="envioHint" hidden>@if ($map) Tocá en el mapa el lugar donde recibís el pedido: completamos tu dirección y barrio, y ves el costo del envío. @else El costo del envío depende de la distancia: elegí tu zona más abajo y se suma al total. @endif</p>
+                <p class="hint" style="margin-top:8px" id="envioHint" hidden>@if ($map) Escribí tu dirección y barrio, y tocá «Ubicar en el mapa»: marcamos el lugar y ves el costo del envío. Podés mover el pin si hace falta. @else El costo del envío depende de la distancia: elegí tu zona más abajo y se suma al total. @endif</p>
+                
+                <div class="field" id="addrBox" hidden style="margin-top:8px"><label for="address">Dirección de entrega</label><input type="text" id="address" name="address" value="{{ old('address') }}" placeholder="Calle, número, piso/depto" autocomplete="street-address"></div>
+                <div class="field" id="barrioBox" hidden style="margin-top:8px"><label for="neighborhood">Barrio</label><input type="text" id="neighborhood" name="neighborhood" value="{{ old('neighborhood') }}" maxlength="120" placeholder="Ej: Centro, Barrio Norte…" autocomplete="off"></div>
                 @if ($map)
                 <div class="field" id="mapBox" hidden style="margin-top:8px">
+                    <button type="button" class="btn" id="locateBtn" style="width:100%;margin-bottom:8px">📍 Ubicar en el mapa</button>
                     <div id="mapEl" style="height:280px;border-radius:12px;border:1.5px solid var(--line);overflow:hidden;background:#e8efe6"></div>
-                    <p id="mapMsg" class="hint" style="margin:6px 0 0">Tocá el mapa donde recibís el pedido.</p>
+                    <p id="mapMsg" class="hint" style="margin:6px 0 0">Escribí tu dirección y tocá «Ubicar en el mapa». Si no la encontramos, tocá el mapa donde recibís el pedido.</p>
                     <input type="hidden" name="lat" id="mapLat" value="{{ old('lat') }}"><input type="hidden" name="lng" id="mapLng" value="{{ old('lng') }}">
                 </div>
                 @endif
-                <div class="field" id="addrBox" hidden style="margin-top:8px"><label for="address">Dirección de entrega</label><input type="text" id="address" name="address" value="{{ old('address') }}" placeholder="Calle, número, piso/depto" autocomplete="street-address"></div>
-                <div class="field" id="barrioBox" hidden style="margin-top:8px"><label for="neighborhood">Barrio</label><input type="text" id="neighborhood" name="neighborhood" value="{{ old('neighborhood') }}" maxlength="120" placeholder="Ej: Centro, Barrio Norte…" autocomplete="off"></div>
                 @unless ($map)
                 <div class="field" id="zoneBox" hidden style="margin-top:8px"><label for="delivery_zone_id">Zona de envío</label>
                     <select id="delivery_zone_id" name="delivery_zone_id">
@@ -467,6 +469,35 @@ function mapStatus() {
   else if (mapZone) { m.style.color = 'var(--g)'; m.textContent = '📍 ' + mapZone.name + ' · envío ' + money(mapZone.price); }
   else { m.style.color = '#b3261e'; m.textContent = 'Ese punto queda fuera de nuestra zona de envío. Escribinos por WhatsApp y lo vemos.'; }
 }
+let addrAuto = true;   // la direccion la completo el mapa (no la escribio el cliente)
+async function locateTyped() {
+  const addr = $('address').value.trim(), barrio = $('neighborhood').value.trim();
+  if (addr.length < 4) { $('mapMsg').style.color = '#b3261e'; $('mapMsg').textContent = 'Escribí tu dirección (calle y número) y volvé a tocar «Ubicar en el mapa».'; $('address').focus(); return; }
+  if (!leafletMap) { initMap(); setTimeout(locateTyped, 600); return; }
+  const btn = $('locateBtn'); btn.disabled = true; btn.textContent = 'Buscando…';
+  const city = 'San Fernando del Valle de Catamarca, Catamarca, Argentina';
+  const tries = [addr + ', ' + city, addr + ', ' + (barrio ? barrio + ', ' : '') + city];
+  let hit = null;
+  for (const q of tries) {
+    try {
+      const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=ar&accept-language=es&q=' + encodeURIComponent(q), { headers: { 'Accept': 'application/json' } });
+      const j = await r.json();
+      if (j && j[0]) {
+        const la = parseFloat(j[0].lat), lo = parseFloat(j[0].lon);
+        if (distM(MAP.lat, MAP.lng, la, lo) < 15000) { hit = { la, lo }; break; }   // solo si cae en la ciudad
+      }
+    } catch (e) { /* sin internet: cae al aviso de abajo */ }
+  }
+  btn.disabled = false; btn.textContent = '📍 Ubicar en el mapa';
+  if (hit) {
+    leafletMap.setView([hit.la, hit.lo], 17);
+    setPin(hit.la, hit.lo, false);
+    const m = $('mapMsg'); if (mapZone) m.textContent += ' · Si el pin no está en tu casa, movelo.';
+  } else {
+    $('mapMsg').style.color = '#b3261e';
+    $('mapMsg').textContent = 'No encontramos esa dirección. Tocá en el mapa el lugar donde recibís el pedido.';
+  }
+}
 async function reverseGeocode(lat, lng) {
   if (geoAbort) geoAbort.abort(); geoAbort = new AbortController();
   try {
@@ -474,9 +505,10 @@ async function reverseGeocode(lat, lng) {
     const a = (await r.json()).address || {};
     const street = [a.road || a.pedestrian || a.footway || '', a.house_number || ''].join(' ').trim();
     const barrio = a.suburb || a.neighbourhood || a.quarter || a.city_district || '';
-    if (street) $('address').value = street;
-    if (barrio) $('neighborhood').value = barrio;
-    if (street && !a.house_number) { $('address').focus(); $('address').setSelectionRange(street.length, street.length); }
+    const aEl = $('address'), bEl = $('neighborhood');
+    if (street && (!aEl.value.trim() || addrAuto)) { aEl.value = street; addrAuto = true; }
+    if (barrio && !bEl.value.trim()) bEl.value = barrio;
+    if (street && !a.house_number && addrAuto) { aEl.focus(); aEl.setSelectionRange(street.length, street.length); }
   } catch (e) { /* sin internet o cancelado: la direccion se escribe a mano */ }
 }
 function setPin(lat, lng, geocode) {
@@ -496,8 +528,8 @@ function initMap() {
     leafletMap = L.map('mapEl').setView([MAP.lat, MAP.lng], 14);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(leafletMap);
     const far = Math.max(...MAP.zones.map(z => z.r));
-    L.circle([MAP.lat, MAP.lng], { radius: far, color: '#1f6b43', weight: 2, dashArray: '6 6', fillOpacity: 0.05 }).addTo(leafletMap);
-    leafletMap.fitBounds(L.circle([MAP.lat, MAP.lng], { radius: far * 1.05 }).getBounds());
+    const ring = L.circle([MAP.lat, MAP.lng], { radius: far, color: '#1f6b43', weight: 2, dashArray: '6 6', fillOpacity: 0.05, interactive: false }).addTo(leafletMap);
+    leafletMap.fitBounds(ring.getBounds(), { padding: [6, 6] });   // getBounds() solo anda con el circulo ya agregado al mapa
     leafletMap.on('click', e => setPin(e.latlng.lat, e.latlng.lng, true));
     const ol = parseFloat($('mapLat').value), og = parseFloat($('mapLng').value);
     if (!isNaN(ol) && !isNaN(og)) setPin(ol, og, false);
@@ -549,6 +581,12 @@ const placeFab = () => {
 const queueFab = () => { if (!fabRaf) fabRaf = requestAnimationFrame(placeFab); };
 placeFab(); addEventListener('scroll', queueFab, { passive: true }); addEventListener('resize', queueFab);
 if (window.ResizeObserver && tabsBar) new ResizeObserver(queueFab).observe(tabsBar);
+if (MAP) {
+  $('locateBtn').addEventListener('click', locateTyped);
+  $('address').addEventListener('input', () => { addrAuto = false; });
+  $('address').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); locateTyped(); } });
+  $('address').addEventListener('change', () => { if (!mapPoint && $('address').value.trim().length >= 6) locateTyped(); });
+}
 toggleAddr(); render();
 if (SERVER_ERRORS && cart.length) $('dlgCart').showModal();
 </script>
