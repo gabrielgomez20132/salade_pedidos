@@ -568,4 +568,38 @@ class PedidosTest extends TestCase
         $html = $this->withSession(['panel_ok' => true])->get(route('panel'))->assertOk()->assertSee('Calle Falsa 123')->assertSee('Barrio Centro')->getContent();
         $this->assertSame(1, substr_count($html, 'class="more"'));   // solo la tarjeta entregada se pliega
     }
+
+    public function test_pedido_nuevo_con_botones_mas_menos_toma_precios_de_la_carta(): void
+    {
+        \Illuminate\Support\Carbon::setTestNow('2026-12-15 09:00:00');   // martes
+        $this->login();
+        $queen = \App\Models\Product::where('name', 'like', '%queen%')->firstOrFail();
+        $wrap = \App\Models\Product::where('category', 'wrap')->firstOrFail();
+        $zona = \App\Models\DeliveryZone::where('active', true)->orderBy('sort')->firstOrFail();
+
+        // el formulario muestra productos con + / - y la zona
+        $this->get('/panel')->assertOk()->assertSee('name="qty['.$queen->id.']"', false)->assertSee('1 · ¿Qué pidió?');
+
+        $this->post('/pedidos', [
+            'customer_name' => 'Marta',
+            'qty' => [$queen->id => 2, $wrap->id => 1, 999999 => 3, 0 => 0],   // id inexistente y cantidad 0 se ignoran
+            'notes' => 'sin tomate',
+            'delivery_type' => 'envio',
+            'address' => 'Calle 5',
+            'delivery_zone_id' => $zona->id,
+            'delivery_fee' => '',
+            'delivery_date' => '2026-12-15',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $o = Order::with('items')->where('customer_name', 'Marta')->firstOrFail();
+        $this->assertCount(2, $o->items);
+        $this->assertSame('sin tomate', $o->notes);
+        $this->assertSame(2 * $queen->price + $wrap->price + $zona->price, $o->total());
+
+        // solo con productos (sin nombre ni mensaje) tambien se puede guardar
+        $this->post('/pedidos', ['qty' => [$wrap->id => 1]])->assertSessionHasNoErrors();
+        // sin nada: pide nombre
+        $this->post('/pedidos', ['qty' => [$wrap->id => 0]])->assertSessionHasErrors('customer_name');
+        \Illuminate\Support\Carbon::setTestNow();
+    }
 }

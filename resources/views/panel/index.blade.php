@@ -23,38 +23,116 @@
 <section class="newbox">
     <details @if ($errors->any()) open @endif>
         <summary>➕ Nuevo pedido</summary>
-        <form method="post" action="{{ route('orders.store') }}">@csrf
+        <form method="post" action="{{ route('orders.store') }}" id="nf" class="nf">@csrf
             @if ($errors->any())
                 <p class="err">{{ $errors->first() }}</p>
             @endif
+
+            <h4>1 · ¿Qué pidió?</h4>
+            @foreach ($menu as $cat)
+                <div class="ncat">{{ $cat['label'] }}</div>
+                @foreach ($cat['products'] as $p)
+                    <div class="nprod" data-price="{{ $p->price }}">
+                        <span class="nn">{{ $p->name }}</span>
+                        <span class="np">$ {{ number_format($p->price, 0, ',', '.') }}</span>
+                        <span class="nstep">
+                            <button type="button" class="nminus" aria-label="Quitar uno">−</button>
+                            <input type="number" name="qty[{{ $p->id }}]" value="{{ old('qty.'.$p->id, 0) }}" min="0" max="50" inputmode="numeric" aria-label="Cantidad de {{ $p->name }}">
+                            <button type="button" class="nplus" aria-label="Agregar uno">+</button>
+                        </span>
+                    </div>
+                @endforeach
+            @endforeach
+            <input name="notes" value="{{ old('notes') }}" maxlength="500" placeholder="Aclaraciones (ej: ibérica sin tomate, sin cebolla…)" style="margin-top:8px;width:100%">
+
+            <h4>2 · ¿Quién es?</h4>
             <div class="newgrid">
-                <div class="full">
-                    <label>Mensaje del cliente (pegalo desde WhatsApp Web; el sistema completa nombre, retiro/envío y horario)</label>
-                    <textarea name="raw_text" rows="4" placeholder="Pegá acá el mensaje…">{{ old('raw_text') }}</textarea>
-                </div>
-                <div class="full">
-                    <label>Qué pidió (opcional: si lo dejás vacío lo leo del mensaje). Uno por línea, con el nombre de la carta: <em>2 ibérica sin tomate</em>, <em>1 wrap pollo</em>, <em>tarta de choclo</em></label>
-                    <textarea name="items" rows="3" placeholder="2 ibérica sin tomate&#10;1 wrap pollo&#10;1 tarta de choclo">{{ old('items') }}</textarea>
-                </div>
-                <input name="customer_name" value="{{ old('customer_name') }}" placeholder="Nombre (opcional si está en el mensaje)">
-                <input name="phone" value="{{ old('phone') }}" placeholder="Teléfono (opcional)">
-                <select name="delivery_type">
-                    <option value="">Retiro/Envío (opcional)…</option>
-                    <option value="retiro" @selected(old('delivery_type') === 'retiro')>Retiro</option>
-                    <option value="envio" @selected(old('delivery_type') === 'envio')>Envío</option>
-                </select>
-                <input type="time" name="scheduled_time" value="{{ old('scheduled_time') }}" title="Horario">
-                <input name="address" value="{{ old('address') }}" placeholder="Dirección (si es envío)">
-                <input name="neighborhood" value="{{ old('neighborhood') }}" placeholder="Barrio (si es envío)">
-                <select name="delivery_zone_id" onchange="var o=this.selectedOptions[0];if(o&&o.dataset.price){this.form.delivery_fee.value=o.dataset.price}">
-                    <option value="">Zona de envío (si es envío)…</option>
+                <input name="customer_name" value="{{ old('customer_name') }}" placeholder="Nombre">
+                <input name="phone" value="{{ old('phone') }}" placeholder="Teléfono (opcional)" inputmode="tel">
+            </div>
+
+            <h4>3 · Retiro o envío</h4>
+            <div class="ntype">
+                <label><input type="radio" name="delivery_type" value="retiro" @checked(old('delivery_type', 'retiro') === 'retiro')><span>🏪 Retiro</span></label>
+                <label><input type="radio" name="delivery_type" value="envio" @checked(old('delivery_type') === 'envio')><span>🛵 Envío</span></label>
+            </div>
+            <div id="nEnvio" class="newgrid" hidden>
+                <input name="address" value="{{ old('address') }}" placeholder="Dirección">
+                <input name="neighborhood" value="{{ old('neighborhood') }}" placeholder="Barrio (opcional)">
+                <select name="delivery_zone_id" id="nZone">
+                    <option value="">Zona de envío…</option>
                     @foreach ($zones as $z)<option value="{{ $z->id }}" data-price="{{ $z->price }}" @selected((string) old('delivery_zone_id') === (string) $z->id)>{{ $z->name }} · $ {{ number_format($z->price, 0, ',', '.') }}</option>@endforeach
                 </select>
-                <input type="number" name="delivery_fee" min="0" step="1" value="{{ old('delivery_fee') }}" placeholder="Costo envío $" title="Se suma al total del pedido">
-                <input type="date" name="delivery_date" value="{{ old('delivery_date', $fecha->toDateString()) }}" title="Fecha del pedido">
+                <input type="number" name="delivery_fee" id="nFee" min="0" step="1" value="{{ old('delivery_fee') }}" placeholder="Costo envío $ (se completa solo)" title="Se completa con la zona; podés cambiarlo">
             </div>
-            <p><button class="btn">Guardar pedido</button></p>
+
+            <h4>4 · ¿Cuándo?</h4>
+            <div class="newgrid">
+                <input type="date" name="delivery_date" value="{{ old('delivery_date', $fecha->toDateString()) }}" title="Fecha del pedido">
+                <input type="time" name="scheduled_time" value="{{ old('scheduled_time') }}" title="Horario (opcional)">
+            </div>
+
+            <details class="nwa" @if (old('raw_text')) open @endif>
+                <summary>📋 ¿Te escribieron por WhatsApp? Pegá el mensaje (opcional)</summary>
+                <textarea name="raw_text" rows="3" placeholder="Pegá acá el mensaje. Si falta el nombre, el retiro/envío o el horario, el sistema lo completa desde el mensaje.">{{ old('raw_text') }}</textarea>
+            </details>
+
+            <div class="nfoot">
+                <div class="ntotal">Total: <strong id="nTotal">$ 0</strong><small id="nSub"></small></div>
+                <button class="btn">Guardar pedido</button>
+            </div>
         </form>
+        <style>
+            .nf h4{margin:14px 0 6px;font:700 14px 'Nunito','Inter',sans-serif;color:var(--gd)}
+            .ncat{margin:10px 0 4px;font:700 12px 'Inter',sans-serif;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+            .nprod{display:flex;align-items:center;gap:10px;padding:6px 8px;border:1px solid var(--line);border-radius:10px;margin-bottom:5px}
+            .nprod.on{background:#eef7f0;border-color:var(--g)}
+            .nprod .nn{flex:1;min-width:0}
+            .nprod .np{color:var(--mut);font-size:13px;white-space:nowrap}
+            .nstep{display:inline-flex;align-items:center;gap:4px}
+            .nstep button{width:34px;height:34px;border-radius:50%;border:1px solid var(--g);background:#fff;color:var(--g);font:700 20px/1 'Inter',sans-serif;cursor:pointer;padding:0}
+            .nstep button.nplus{background:var(--g);color:#fff}
+            .nstep input{width:44px;text-align:center;padding:6px 2px;font-weight:700}
+            .nstep input::-webkit-outer-spin-button,.nstep input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+            .nstep input[type=number]{-moz-appearance:textfield}
+            .ntype{display:flex;gap:10px;margin-bottom:8px}
+            .ntype label{flex:1}
+            .ntype input{position:absolute;opacity:0;pointer-events:none}
+            .ntype span{display:block;text-align:center;padding:11px;border:2px solid var(--line);border-radius:12px;font-weight:700;cursor:pointer}
+            .ntype input:checked+span{border-color:var(--g);background:#eef7f0;color:var(--gd)}
+            .nwa{margin-top:12px}.nwa summary{font-size:14px;color:var(--mut)}.nwa textarea{width:100%;margin-top:6px}
+            .nfoot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding-top:12px;border-top:1px dashed var(--line);flex-wrap:wrap}
+            .ntotal{font-size:18px}.ntotal small{display:block;font-size:12px;color:var(--mut)}
+            .nfoot .btn{padding:12px 22px;font-size:16px}
+            [hidden]{display:none!important}
+        </style>
+        <script>
+        (function(){
+            var f=document.getElementById('nf'); if(!f) return;
+            var money=function(n){return '$ '+Math.round(n).toLocaleString('es-AR')};
+            var rows=f.querySelectorAll('.nprod'), env=document.getElementById('nEnvio'),
+                zone=document.getElementById('nZone'), fee=document.getElementById('nFee');
+            function isEnvio(){var r=f.querySelector('input[name=delivery_type]:checked');return r&&r.value==='envio'}
+            function calc(){
+                var items=0,units=0;
+                rows.forEach(function(r){var q=parseInt(r.querySelector('input').value,10)||0;
+                    r.classList.toggle('on',q>0);items+=q*parseInt(r.dataset.price,10);units+=q});
+                var ship=isEnvio()?(parseInt(fee.value,10)||0):0;
+                document.getElementById('nTotal').textContent=money(items+ship);
+                document.getElementById('nSub').textContent=units?(units+' producto'+(units>1?'s':'')+' · '+money(items)+(ship?' + envío '+money(ship):'')):'Elegí los productos con + y −';
+            }
+            function toggle(){env.hidden=!isEnvio();calc()}
+            f.addEventListener('click',function(e){
+                var b=e.target.closest('.nminus,.nplus'); if(!b) return;
+                var i=b.parentNode.querySelector('input'),v=parseInt(i.value,10)||0;
+                i.value=Math.max(0,Math.min(50,v+(b.classList.contains('nplus')?1:-1)));calc();
+            });
+            f.addEventListener('input',calc);
+            f.querySelectorAll('input[name=delivery_type]').forEach(function(r){r.addEventListener('change',toggle)});
+            zone.addEventListener('change',function(){var o=zone.selectedOptions[0];fee.value=(o&&o.dataset.price)?o.dataset.price:'';calc()});
+            toggle();
+        })();
+        </script>
     </details>
 </section>
 

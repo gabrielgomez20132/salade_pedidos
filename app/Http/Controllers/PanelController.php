@@ -62,7 +62,23 @@ class PanelController extends Controller
     // ---------- Tablero ----------
     public function index(Request $request)
     {
-        return view('panel.index', $this->boardData($request));
+        return view('panel.index', $this->boardData($request) + ['menu' => $this->newOrderMenu()]);
+    }
+
+    /** Productos para armar un pedido a mano (mismas reglas que la carta digital). */
+    private function newOrderMenu(): array
+    {
+        $products = Product::where('active', true)->where('price', '>', 0)
+            ->where('category', '!=', 'plan')->orderBy('sort')->get();
+        $menu = [];
+        foreach (Product::CATEGORIES as $key => $label) {
+            $list = $products->where('category', $key)->values();
+            if ($list->isNotEmpty()) {
+                $menu[] = ['key' => $key, 'label' => $label, 'products' => $list];
+            }
+        }
+
+        return $menu;
     }
 
     public function board(Request $request)
@@ -253,8 +269,16 @@ class PanelController extends Controller
     // ---------- Pedidos ----------
     public function store(Request $request, MessageParser $parser): RedirectResponse
     {
+        // productos elegidos con los botones + / − (qty[id] = cantidad)
+        $qty = collect((array) $request->input('qty', []))
+            ->map(fn ($q) => max(0, min(50, (int) $q)))->filter()->all();
+        $request->merge(['has_cart' => $qty ? '1' : null]);
+
         $data = $request->validate([
-            'customer_name' => 'nullable|string|max:120|required_without_all:raw_text,items',
+            'has_cart' => 'nullable',
+            'qty' => 'nullable|array',
+            'notes' => 'nullable|string|max:500',
+            'customer_name' => 'nullable|string|max:120|required_without_all:raw_text,items,has_cart',
             'phone' => 'nullable|string|max:40',
             'delivery_type' => ['nullable', Rule::in(['retiro', 'envio'])],
             'address' => 'nullable|string|max:500',
@@ -280,12 +304,15 @@ class PanelController extends Controller
             'scheduled_time' => $data['scheduled_time'] ?? $p['time'],
             'delivery_date' => $data['delivery_date'] ?? today()->toDateString(),
             'raw_text' => $data['raw_text'] ?? null,
+            'notes' => ($data['notes'] ?? null) ?: null,
             'status' => 'nuevo',
         ]);
 
         $itemsText = trim($data['items'] ?? '');
         $fromMessage = false;
-        if ($itemsText !== '') {
+        if ($qty) {
+            $result = $this->createCartItems($order, $qty);
+        } elseif ($itemsText !== '') {
             $result = $this->createItems($order, $itemsText);
         } elseif (! empty($data['raw_text'])) {
             // sin ítems escritos: se intenta leer la carta dentro del mensaje del cliente
@@ -423,6 +450,31 @@ class PanelController extends Controller
      *
      * @return array{matched:int, free:array<int,string>}
      */
+    /** Crea los renglones desde los botones + / − del formulario (precio siempre de la carta). */
+    private function createCartItems(Order $order, array $qty): array
+    {
+        $products = Product::where('active', true)->where('price', '>', 0)
+            ->whereIn('id', array_keys($qty))->get();
+        $matched = 0;
+        $blocked = [];
+        foreach ($products as $p) {
+            if ($p->category === 'tarta' && ! Order::tartaDay($order->delivery_date)) {
+                $blocked[] = $p->name;
+                continue;
+            }
+            $order->items()->create([
+                'product_id' => $p->id,
+                'name' => $p->name,
+                'unit_price' => $p->price,
+                'quantity' => $qty[$p->id],
+            ]);
+            $matched++;
+        }
+        $order->touch();
+
+        return ['matched' => $matched, 'free' => [], 'blocked' => $blocked];
+    }
+
     private function createItems(Order $order, string $text, bool $freeText = true): array
     {
         $matcher = new ProductMatcher(Product::where('active', true)->get());
