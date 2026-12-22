@@ -85,20 +85,21 @@
             </div>
         </form>
         <style>
+            .nf{max-width:960px}
             .nf h4{margin:14px 0 6px;font:700 14px 'Nunito','Inter',sans-serif;color:var(--gd)}
-            .ncat{margin:8px 0 4px;font:700 12px 'Inter',sans-serif;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
-            .ngrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
-            .nprod{display:flex;flex-direction:column;gap:4px;padding:6px 8px;border:1px solid var(--line);border-radius:9px}
-            .nprod.on{background:#eef7f0;border-color:var(--g)}
+            .ncat{display:inline-block;margin:10px 0 5px;padding:3px 12px;border-radius:999px;font:800 12px 'Inter',sans-serif;letter-spacing:.04em;text-transform:uppercase;background:#dff1e4;color:#2f8a57}
+            .ngrid{--cb:#dff1e4;--cl:#7bc496}
+            .nprod{display:flex;flex-direction:column;gap:3px;padding:5px 8px;border:1px solid var(--line);border-left:4px solid var(--cl,var(--line));border-radius:9px}
+            .nprod.on{background:var(--cb,#eef7f0);border-color:var(--cl,var(--g))}
             .nprod .nn{font-size:13px;font-weight:600;line-height:1.2;min-height:2.4em;display:flex;align-items:center}
             .nprod .np{color:var(--mut);font-size:12px;white-space:nowrap}
             .nprod{position:relative}
             .nprod .np{position:absolute;top:6px;right:8px}
             .nprod .nn{padding-right:52px}
-            .nstep{display:inline-flex;align-items:center;justify-content:space-between;gap:3px}
-            .nstep button{width:28px;height:28px;border-radius:50%;border:1px solid var(--g);background:#fff;color:var(--g);font:700 17px/1 'Inter',sans-serif;cursor:pointer;padding:0}
+            .nstep{display:inline-flex;align-items:center;gap:4px;align-self:flex-start}
+            .nstep button{width:24px;height:24px;border-radius:50%;border:1px solid var(--g);background:#fff;color:var(--g);font:700 15px/1 'Inter',sans-serif;cursor:pointer;padding:0}
             .nstep button.nplus{background:var(--g);color:#fff}
-            .nstep input{width:100%;min-width:0;text-align:center;padding:3px 0;font-weight:700;height:28px;box-sizing:border-box}
+            .nstep input{width:34px;min-width:0;text-align:center;padding:0;font:700 13px 'Inter',sans-serif;height:24px;box-sizing:border-box;border-radius:6px}
             .nstep input::-webkit-outer-spin-button,.nstep input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
             .nstep input[type=number]{-moz-appearance:textfield}
             @media(max-width:900px){.ngrid{grid-template-columns:repeat(3,1fr)}}
