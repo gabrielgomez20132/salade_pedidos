@@ -602,4 +602,26 @@ class PedidosTest extends TestCase
         $this->post('/pedidos', ['qty' => [$wrap->id => 0]])->assertSessionHasErrors('customer_name');
         \Illuminate\Support\Carbon::setTestNow();
     }
+
+    public function test_configuraciones_guarda_radio_de_zonas_y_centro_del_mapa(): void
+    {
+        $this->login();
+        $z = \App\Models\DeliveryZone::orderBy('sort')->first();
+        $zones = \App\Models\DeliveryZone::orderBy('sort')->get()->mapWithKeys(fn ($x) => [$x->id => ['name' => $x->name, 'price' => $x->price, 'active' => 1] + ($x->id === $z->id ? ['radius_m' => 600] : [])])->all();
+
+        $this->post(route('settings.zones'), ['zones' => $zones, 'map_enabled' => '1', 'map_lat' => '-28.47', 'map_lng' => '-65.78'])->assertSessionHasNoErrors();
+        $this->assertSame(600, $z->fresh()->radius_m);
+        $this->assertTrue(\App\Models\Setting::deliveryMap()['enabled']);
+        $this->assertEquals(-28.47, \App\Models\Setting::deliveryMap()['lat']);
+        $this->get(route('settings'))->assertOk()->assertSee('Mapa de envíos')->assertSee('id="cfgMap"', false);
+
+        // radio invalido
+        $zones[$z->id]['radius_m'] = 'abc';
+        $this->post(route('settings.zones'), ['zones' => $zones])->assertSessionHasErrors();
+
+        // sin radios, el mapa no se puede prender
+        foreach ($zones as $id => $row) { unset($zones[$id]['radius_m']); }
+        $this->post(route('settings.zones'), ['zones' => $zones, 'map_enabled' => '1'])->assertSessionHas('warn');
+        $this->assertFalse(\App\Models\Setting::deliveryMap()['enabled']);
+    }
 }

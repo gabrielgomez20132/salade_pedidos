@@ -78,12 +78,14 @@
     <form method="post" action="{{ route('settings.zones') }}" class="shopform">
         @csrf
         <p class="meta" style="margin-top:0">El cliente elige su zona en la carta y el costo se suma solo al total. Si cambiás un precio, vale para los pedidos nuevos: los que ya se tomaron no se modifican. Para sacar una zona, destildala (no se borra, así queda el historial).</p>
-        <style>.zrow{display:grid;grid-template-columns:auto 1fr 120px;gap:8px;align-items:center;margin-bottom:8px}.zrow input[type=text],.zrow input[type=number]{width:100%;min-width:0;font-size:16px;padding:9px 10px;box-sizing:border-box}.zrow input[type=checkbox]{width:20px;height:20px}@media(max-width:520px){.zrow{grid-template-columns:auto 1fr 96px}}</style>
+        <style>.zrow{display:grid;grid-template-columns:auto 1fr 110px 110px;gap:8px;align-items:center;margin-bottom:8px}.zrow input[type=text],.zrow input[type=number]{width:100%;min-width:0;font-size:16px;padding:9px 10px;box-sizing:border-box}.zrow input[type=checkbox]{width:20px;height:20px}@media(max-width:520px){.zrow{grid-template-columns:auto 1fr 84px 84px}}.zhead{display:grid;grid-template-columns:auto 1fr 110px 110px;gap:8px;font-size:12px;color:var(--mut);margin:0 0 4px}.zhead span:first-child{width:20px}@media(max-width:520px){.zhead{grid-template-columns:auto 1fr 84px 84px}}</style>
+        <div class="zhead"><span></span><span>Nombre</span><span>Precio $</span><span>Radio (m)</span></div>
         @foreach ($allZones as $z)
             <div class="zrow">
                 <input type="checkbox" name="zones[{{ $z->id }}][active]" value="1" @checked($z->active) title="Activa (se muestra en la carta)">
                 <input type="text" name="zones[{{ $z->id }}][name]" value="{{ old('zones.'.$z->id.'.name', $z->name) }}" maxlength="120" required>
                 <input type="number" name="zones[{{ $z->id }}][price]" value="{{ old('zones.'.$z->id.'.price', $z->price) }}" min="0" step="1" inputmode="numeric" required title="Precio en pesos">
+                <input type="number" name="zones[{{ $z->id }}][radius_m]" value="{{ old('zones.'.$z->id.'.radius_m', $z->radius_m) }}" min="50" max="50000" step="10" inputmode="numeric" placeholder="metros" title="Hasta qué distancia del centro llega esta zona (para el mapa)">
             </div>
         @endforeach
         <p class="meta" style="margin:12px 0 6px"><strong>Agregar zona nueva</strong> (opcional)</p>
@@ -92,8 +94,35 @@
                 <span></span>
                 <input type="text" name="new[{{ $n }}][name]" placeholder="Nombre de la zona" maxlength="120">
                 <input type="number" name="new[{{ $n }}][price]" placeholder="Precio $" min="0" step="1" inputmode="numeric">
+                <input type="number" name="new[{{ $n }}][radius_m]" placeholder="Radio m" min="50" max="50000" step="10" inputmode="numeric">
             </div>
         @endforeach
+        <div style="border-top:1.5px dashed var(--line);margin:18px 0 12px"></div>
+        <h3 style="font-size:15px;color:var(--gd);margin:0 0 4px">🗺 Mapa de envíos</h3>
+        <p class="meta" style="margin-top:0">Si lo activás, en la carta el cliente <strong>toca el mapa</strong> donde recibe el pedido: se le completan dirección y barrio, y la zona (con su precio) se calcula sola por la distancia al <strong>centro</strong>. Cada zona llega hasta su <em>Radio</em> en metros (una cuadra son unos 100 m). Las zonas sin radio no se usan en el mapa. Apagado, la carta sigue con el selector de zonas de siempre.</p>
+        <label style="display:flex;gap:8px;align-items:center;margin:8px 0;font-weight:600"><input type="checkbox" name="map_enabled" value="1" @checked($mapCfg['wanted']) style="width:20px;height:20px"> Usar el mapa para calcular el envío</label>
+        <p class="meta" style="margin:8px 0 4px"><strong>Centro del mapa</strong>: tocá el punto desde donde se miden las distancias (el local o la avenida de referencia). Los círculos muestran hasta dónde llega cada zona.</p>
+        <div id="cfgMap" style="height:300px;border-radius:12px;border:1.5px solid var(--line);overflow:hidden;background:#e8efe6"></div>
+        <input type="hidden" name="map_lat" id="cfgLat" value="{{ $mapCfg['lat'] }}"><input type="hidden" name="map_lng" id="cfgLng" value="{{ $mapCfg['lng'] }}">
+        <p class="meta" id="cfgMapMsg" style="margin:6px 0 0"></p>
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+        <script>
+        (function(){
+            if(!window.L){document.getElementById('cfgMapMsg').textContent='No se pudo cargar el mapa (revisá la conexión).';return}
+            var lat=parseFloat(document.getElementById('cfgLat').value),lng=parseFloat(document.getElementById('cfgLng').value);
+            var zones=@json($allZones->where('active', true)->filter(fn ($z) => $z->radius_m)->map(fn ($z) => ['n' => $z->name, 'r' => (int) $z->radius_m])->values());
+            var m=L.map('cfgMap').setView([lat,lng],14);
+            L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(m);
+            var icon=L.divIcon({className:'',iconSize:[0,0],html:'<div style="font-size:32px;line-height:32px;transform:translate(-50%,-100%)">📍</div>'});
+            var pin=L.marker([lat,lng],{icon:icon,draggable:true}).addTo(m), rings=[];
+            function draw(){rings.forEach(function(c){m.removeLayer(c)});rings=zones.map(function(z){return L.circle(pin.getLatLng(),{radius:z.r,color:'#1f6b43',weight:1.5,fillOpacity:.03}).bindTooltip(z.n).addTo(m)});
+                document.getElementById('cfgLat').value=pin.getLatLng().lat.toFixed(6);document.getElementById('cfgLng').value=pin.getLatLng().lng.toFixed(6);
+                document.getElementById('cfgMapMsg').textContent=zones.length?'Centro marcado. Recordá tocar «Guardar zonas de envío».':'Cargá el radio de al menos una zona para ver los círculos.'}
+            m.on('click',function(e){pin.setLatLng(e.latlng);draw()});pin.on('dragend',draw);draw();
+            if(zones.length){var far=Math.max.apply(null,zones.map(function(z){return z.r}));m.fitBounds(L.circle(pin.getLatLng(),{radius:far*1.1}).getBounds())}
+        })();
+        </script>
         @if ($errors->has('zones.*') || $errors->has('new.*'))<div class="err">{{ $errors->first() }}</div>@endif
         <button class="btn" style="margin-top:10px">Guardar zonas de envío</button>
     </form>

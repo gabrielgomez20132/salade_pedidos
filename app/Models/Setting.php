@@ -61,6 +61,20 @@ class Setting extends Model
         return array_merge(config('salade'), ['alias' => static::shopAlias(), 'titular' => static::shopTitular()]);
     }
 
+    /** Mapa de envios: centro y si esta prendido (solo funciona si hay zonas con radio cargado). */
+    public static function deliveryMap(): array
+    {
+        $c = config('salade.map_center');
+        $lat = (float) static::get('map_lat', (string) $c['lat']);
+        $lng = (float) static::get('map_lng', (string) $c['lng']);
+
+        return [
+            'enabled' => static::get('map_enabled', '0') === '1' && DeliveryZone::mapList()->isNotEmpty(),
+            'lat' => $lat,
+            'lng' => $lng,
+        ];
+    }
+
     /** Deja solo digitos y completa el codigo de Argentina (549) si falta. */
     public static function normalizePhone(string $raw): string
     {

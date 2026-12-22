@@ -48,21 +48,43 @@ class MenuController extends Controller
             'categories' => $categories,
             'times' => $this->timeSlots(),
             'zones' => \App\Models\DeliveryZone::activeList(),
+            'map' => $this->mapConfig(),
             'shop' => \App\Models\Setting::shopConfig(),
             'serverDate' => now()->toDateString(),
             'serverMinutes' => now()->hour * 60 + now()->minute,
         ]);
     }
 
+    /** Datos del mapa de envios para la carta (null si esta apagado: se usa el selector de zonas). */
+    private function mapConfig(): ?array
+    {
+        $m = \App\Models\Setting::deliveryMap();
+        if (! $m['enabled']) {
+            return null;
+        }
+
+        return [
+            'lat' => $m['lat'],
+            'lng' => $m['lng'],
+            'zones' => \App\Models\DeliveryZone::mapList()->map(fn ($z) => [
+                'id' => $z->id, 'name' => $z->name, 'price' => (int) $z->price, 'r' => (int) $z->radius_m,
+            ])->all(),
+        ];
+    }
+
     public function store(Request $request): RedirectResponse
     {
+        $mapOn = \App\Models\Setting::deliveryMap()['enabled'];
+
         $data = $request->validate([
             'customer_name' => 'required|string|max:120',
             'phone' => 'required|string|max:40',
             'delivery_type' => ['required', Rule::in(['retiro', 'envio'])],
             'address' => 'required_if:delivery_type,envio|nullable|string|max:500',
             'neighborhood' => 'nullable|string|max:120',
-            'delivery_zone_id' => ['required_if:delivery_type,envio', 'nullable', 'integer', Rule::exists('delivery_zones', 'id')->where('active', true)],
+            'delivery_zone_id' => [$mapOn ? 'nullable' : 'required_if:delivery_type,envio', 'nullable', 'integer', Rule::exists('delivery_zones', 'id')->where('active', true)],
+            'lat' => [$mapOn ? 'required_if:delivery_type,envio' : 'nullable', 'nullable', 'numeric', 'between:-90,90'],
+            'lng' => [$mapOn ? 'required_if:delivery_type,envio' : 'nullable', 'nullable', 'numeric', 'between:-180,180'],
             'delivery_date' => 'required|date|after_or_equal:today',
             'scheduled_time' => ['required', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
             'notes' => 'nullable|string|max:500',
@@ -70,6 +92,8 @@ class MenuController extends Controller
         ], [
             'delivery_zone_id.required_if' => 'Elegí la zona de envío.',
             'delivery_zone_id.exists' => 'Elegí una zona de envío de la lista.',
+            'lat.required_if' => 'Tocá el mapa para marcar dónde recibís el pedido.',
+            'lng.required_if' => 'Tocá el mapa para marcar dónde recibís el pedido.',
         ]);
 
         $cart = json_decode($data['cart'], true);
@@ -136,7 +160,20 @@ class MenuController extends Controller
         }
 
         // el costo de envio sale de la zona elegida, siempre del servidor (nunca del navegador)
-        $zone = $data['delivery_type'] === 'envio' ? \App\Models\DeliveryZone::find($data['delivery_zone_id'] ?? 0) : null;
+        $zone = null;
+        $point = false;
+        if ($data['delivery_type'] === 'envio') {
+            if ($mapOn) {
+                // con mapa: la zona sale de la distancia al punto marcado, calculada aca (nunca del navegador)
+                $zone = \App\Models\DeliveryZone::forPoint((float) $data['lat'], (float) $data['lng']);
+                if (! $zone) {
+                    $this->fail('address', 'Ese punto queda fuera de nuestra zona de envío. Escribinos por WhatsApp y lo vemos.');
+                }
+                $point = true;
+            } else {
+                $zone = \App\Models\DeliveryZone::find($data['delivery_zone_id'] ?? 0);
+            }
+        }
 
         $order = DB::transaction(function () use ($data, $date, $lines, $zone) {
             $order = Order::create([
@@ -145,6 +182,8 @@ class MenuController extends Controller
                 'delivery_type' => $data['delivery_type'],
                 'address' => $data['delivery_type'] === 'envio' ? $data['address'] : null,
                 'neighborhood' => $data['delivery_type'] === 'envio' ? (trim((string) ($data['neighborhood'] ?? '')) ?: null) : null,
+                'lat' => $point ? round((float) $data['lat'], 7) : null,
+                'lng' => $point ? round((float) $data['lng'], 7) : null,
                 'delivery_zone_id' => $zone?->id,
                 'delivery_zone_name' => $zone?->name,
                 'delivery_fee' => $zone ? (int) $zone->price : 0,
@@ -174,7 +213,7 @@ class MenuController extends Controller
             $text .= 'Envío ('.$order->delivery_zone_name.'): $ '.number_format($order->delivery_fee, 0, ',', '.')."\n";
         }
         $text .= 'Total: $ '.number_format($order->total(), 0, ',', '.')."\n"
-            .($order->delivery_type === 'envio' ? 'Envío a: '.$order->fullAddress() : 'Retiro por el local')."\n"
+            .($order->delivery_type === 'envio' ? 'Envío a: '.$order->fullAddress().($order->mapUrl() ? "\nUbicación: ".$order->mapUrl() : '') : 'Retiro por el local')."\n"
             .'Día y hora: '.$order->delivery_date->format('d/m').' '.$order->scheduled_time." hs\n"
             ."A nombre de: {$order->customer_name}";
         if ($order->notes) {

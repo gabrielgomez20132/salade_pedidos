@@ -558,6 +558,7 @@ class PanelController extends Controller
             'alias' => \App\Models\Setting::shopAlias(),
             'titular' => \App\Models\Setting::shopTitular(),
             'allZones' => \App\Models\DeliveryZone::orderBy('sort')->orderBy('id')->get(),
+            'mapCfg' => \App\Models\Setting::deliveryMap() + ['wanted' => \App\Models\Setting::get('map_enabled', '0') === '1'],
             'products' => Product::where('category', '!=', 'plan')->orderBy('sort')->get()->groupBy('category'),
         ]);
     }
@@ -614,10 +615,17 @@ class PanelController extends Controller
             'zones' => 'nullable|array|max:50',
             'zones.*.name' => 'required|string|max:120',
             'zones.*.price' => 'required|integer|min:0|max:200000',
+            'zones.*.radius_m' => 'nullable|integer|min:50|max:50000',
             'new' => 'nullable|array|max:10',
             'new.*.name' => 'nullable|string|max:120',
             'new.*.price' => 'nullable|integer|min:0|max:200000',
+            'new.*.radius_m' => 'nullable|integer|min:50|max:50000',
+            'map_lat' => 'nullable|numeric|between:-90,90',
+            'map_lng' => 'nullable|numeric|between:-180,180',
         ], [
+            'zones.*.radius_m.integer' => 'El radio tiene que ser un número entero de metros.',
+            'zones.*.radius_m.min' => 'El radio mínimo es 50 metros.',
+            'new.*.radius_m.integer' => 'El radio tiene que ser un número entero de metros.',
             'zones.*.name.required' => 'Cada zona necesita un nombre.',
             'zones.*.price.required' => 'Cada zona necesita un precio.',
             'zones.*.price.integer' => 'El precio tiene que ser un número entero (sin puntos ni comas).',
@@ -629,6 +637,7 @@ class PanelController extends Controller
             \App\Models\DeliveryZone::whereKey($id)->update([
                 'name' => trim($row['name']),
                 'price' => (int) $row['price'],
+                'radius_m' => ($row['radius_m'] ?? '') === '' ? null : (int) $row['radius_m'],
                 'active' => ! empty($row['active']),
                 'sort' => ++$sort,
             ]);
@@ -637,7 +646,18 @@ class PanelController extends Controller
             if (trim((string) ($row['name'] ?? '')) === '' || ! isset($row['price']) || $row['price'] === '') {
                 continue;
             }
-            \App\Models\DeliveryZone::create(['name' => trim($row['name']), 'price' => (int) $row['price'], 'active' => true, 'sort' => ++$sort]);
+            \App\Models\DeliveryZone::create(['name' => trim($row['name']), 'price' => (int) $row['price'], 'radius_m' => ($row['radius_m'] ?? '') === '' ? null : (int) $row['radius_m'], 'active' => true, 'sort' => ++$sort]);
+        }
+
+        // mapa de envios: centro y si esta prendido
+        if ($request->filled('map_lat') && $request->filled('map_lng')) {
+            \App\Models\Setting::put('map_lat', (string) round((float) $request->input('map_lat'), 6));
+            \App\Models\Setting::put('map_lng', (string) round((float) $request->input('map_lng'), 6));
+        }
+        $wantsMap = $request->boolean('map_enabled');
+        \App\Models\Setting::put('map_enabled', $wantsMap ? '1' : '0');
+        if ($wantsMap && \App\Models\DeliveryZone::mapList()->isEmpty()) {
+            return back()->with('warn', 'Zonas guardadas, pero el mapa sigue apagado: ninguna zona activa tiene radio cargado.');
         }
 
         return back()->with('ok', 'Zonas de envío guardadas.');

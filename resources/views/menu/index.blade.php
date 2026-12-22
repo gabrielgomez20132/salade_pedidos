@@ -235,15 +235,24 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:26px 16px 10px;
                     <label><input type="radio" name="delivery_type" value="envio" @checked(old('delivery_type') === 'envio')><span>Envío<small>zona centro</small></span></label>
                 </div>
                 <p class="hint" style="margin-top:8px" id="retiroHint">Retirás en {{ $shop['address'] }}.</p>
-                <p class="hint" style="margin-top:8px" id="envioHint" hidden>El costo del envío depende de la distancia: elegí tu zona más abajo y se suma al total.</p>
+                <p class="hint" style="margin-top:8px" id="envioHint" hidden>@if ($map) Tocá en el mapa el lugar donde recibís el pedido: completamos tu dirección y barrio, y ves el costo del envío. @else El costo del envío depende de la distancia: elegí tu zona más abajo y se suma al total. @endif</p>
+                @if ($map)
+                <div class="field" id="mapBox" hidden style="margin-top:8px">
+                    <div id="mapEl" style="height:280px;border-radius:12px;border:1.5px solid var(--line);overflow:hidden;background:#e8efe6"></div>
+                    <p id="mapMsg" class="hint" style="margin:6px 0 0">Tocá el mapa donde recibís el pedido.</p>
+                    <input type="hidden" name="lat" id="mapLat" value="{{ old('lat') }}"><input type="hidden" name="lng" id="mapLng" value="{{ old('lng') }}">
+                </div>
+                @endif
                 <div class="field" id="addrBox" hidden style="margin-top:8px"><label for="address">Dirección de entrega</label><input type="text" id="address" name="address" value="{{ old('address') }}" placeholder="Calle, número, piso/depto" autocomplete="street-address"></div>
                 <div class="field" id="barrioBox" hidden style="margin-top:8px"><label for="neighborhood">Barrio</label><input type="text" id="neighborhood" name="neighborhood" value="{{ old('neighborhood') }}" maxlength="120" placeholder="Ej: Centro, Barrio Norte…" autocomplete="off"></div>
+                @unless ($map)
                 <div class="field" id="zoneBox" hidden style="margin-top:8px"><label for="delivery_zone_id">Zona de envío</label>
                     <select id="delivery_zone_id" name="delivery_zone_id">
                         <option value="">Elegí tu zona…</option>
                         @foreach ($zones as $z) <option value="{{ $z->id }}" @selected((string) old('delivery_zone_id') === (string) $z->id)>{{ $z->name }} · $ {{ number_format($z->price, 0, ',', '.') }}</option> @endforeach
                     </select>
                     <p class="hint" style="margin:6px 0 0">Elegí según la distancia aproximada desde la avenida. Si hay alguna diferencia, el local te avisa.</p></div>
+                @endunless
             </div>
 
             <div class="blk">
@@ -377,8 +386,10 @@ const lineText = l => {
   return bits.join(' · ');
 };
 const total = () => cart.reduce((s, l) => s + products[l.pid].price * l.qty, 0);
+const MAP = @json($map);
 const ZONES = @json($zones->mapWithKeys(fn ($z) => [$z->id => ['name' => $z->name, 'price' => (int) $z->price]]));
-const zoneNow = () => { const f = document.getElementById('orderForm'); if (!f || f.delivery_type.value !== 'envio') return null; return ZONES[f.delivery_zone_id.value] || null; };
+let mapZone = null, mapPoint = null, leafletMap = null, pinMarker = null, geoAbort = null;
+const zoneNow = () => { const f = document.getElementById('orderForm'); if (!f || f.delivery_type.value !== 'envio') return null; if (MAP) return mapZone; return ZONES[f.delivery_zone_id.value] || null; };
 const grand = () => total() + (zoneNow() ? zoneNow().price : 0);
 function updateFee() {
   const z = zoneNow();
@@ -438,14 +449,74 @@ function applyTartas() {
     const t = c.querySelector('.offtag'); if (t) t.hidden = ok;
   });
 }
+// ---- Mapa de envio (solo si el local lo activo en Configuraciones) ----
+const distM = (a, b, c, d) => { const R = 6371000, t = Math.PI / 180, x = (c - a) * t, y = (d - b) * t, h = Math.sin(x / 2) ** 2 + Math.cos(a * t) * Math.cos(c * t) * Math.sin(y / 2) ** 2; return 2 * R * Math.asin(Math.min(1, Math.sqrt(h))); };
+const zoneFor = (lat, lng) => { const d = distM(MAP.lat, MAP.lng, lat, lng); return MAP.zones.find(z => z.r >= d) || null; };
+let leafletLoading = false;
+function loadLeaflet(cb) {
+  if (window.L) return cb();
+  if (leafletLoading) return; leafletLoading = true;
+  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css'; document.head.appendChild(css);
+  const js = document.createElement('script'); js.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'; js.onload = cb;
+  js.onerror = () => { leafletLoading = false; $('mapMsg').textContent = 'No se pudo cargar el mapa. Revisá tu conexión e intentá de nuevo.'; };
+  document.head.appendChild(js);
+}
+function mapStatus() {
+  const m = $('mapMsg'); if (!m) return;
+  if (!mapPoint) { m.style.color = ''; m.textContent = 'Tocá el mapa donde recibís el pedido.'; }
+  else if (mapZone) { m.style.color = 'var(--g)'; m.textContent = '📍 ' + mapZone.name + ' · envío ' + money(mapZone.price); }
+  else { m.style.color = '#b3261e'; m.textContent = 'Ese punto queda fuera de nuestra zona de envío. Escribinos por WhatsApp y lo vemos.'; }
+}
+async function reverseGeocode(lat, lng) {
+  if (geoAbort) geoAbort.abort(); geoAbort = new AbortController();
+  try {
+    const r = await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18&accept-language=es&lat=' + lat + '&lon=' + lng, { signal: geoAbort.signal, headers: { 'Accept': 'application/json' } });
+    const a = (await r.json()).address || {};
+    const street = [a.road || a.pedestrian || a.footway || '', a.house_number || ''].join(' ').trim();
+    const barrio = a.suburb || a.neighbourhood || a.quarter || a.city_district || '';
+    if (street) $('address').value = street;
+    if (barrio) $('neighborhood').value = barrio;
+    if (street && !a.house_number) { $('address').focus(); $('address').setSelectionRange(street.length, street.length); }
+  } catch (e) { /* sin internet o cancelado: la direccion se escribe a mano */ }
+}
+function setPin(lat, lng, geocode) {
+  mapPoint = { lat, lng }; mapZone = zoneFor(lat, lng);
+  $('mapLat').value = lat.toFixed(7); $('mapLng').value = lng.toFixed(7);
+  const icon = L.divIcon({ className: '', iconSize: [0, 0], html: '<div style="font-size:32px;line-height:32px;transform:translate(-50%,-100%)">📍</div>' });
+  if (pinMarker) pinMarker.setLatLng([lat, lng]);
+  else { pinMarker = L.marker([lat, lng], { icon, draggable: true }).addTo(leafletMap); pinMarker.on('dragend', () => { const p = pinMarker.getLatLng(); setPin(p.lat, p.lng, true); }); }
+  mapStatus(); validate();
+  if (geocode) reverseGeocode(lat, lng);
+}
+function initMap() {
+  if (!MAP) return;
+  if (leafletMap) { setTimeout(() => leafletMap.invalidateSize(), 60); return; }
+  loadLeaflet(() => {
+    if (leafletMap) return;
+    leafletMap = L.map('mapEl').setView([MAP.lat, MAP.lng], 14);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(leafletMap);
+    const far = Math.max(...MAP.zones.map(z => z.r));
+    L.circle([MAP.lat, MAP.lng], { radius: far, color: '#1f6b43', weight: 2, dashArray: '6 6', fillOpacity: 0.05 }).addTo(leafletMap);
+    leafletMap.fitBounds(L.circle([MAP.lat, MAP.lng], { radius: far * 1.05 }).getBounds());
+    leafletMap.on('click', e => setPin(e.latlng.lat, e.latlng.lng, true));
+    const ol = parseFloat($('mapLat').value), og = parseFloat($('mapLng').value);
+    if (!isNaN(ol) && !isNaN(og)) setPin(ol, og, false);
+    setTimeout(() => leafletMap.invalidateSize(), 60);
+  });
+}
 function toggleAddr() {
   const envio = form.delivery_type.value === 'envio';
   $('addrBox').hidden = !envio; $('barrioBox').hidden = !envio; $('address').required = envio;
-  $('zoneBox').hidden = !envio; $('delivery_zone_id').required = envio;
+  if (MAP) { $('mapBox').hidden = !envio; if (envio) initMap(); }
+  else { $('zoneBox').hidden = !envio; $('delivery_zone_id').required = envio; }
   $('envioHint').hidden = !envio; $('retiroHint').hidden = envio;
 }
 function validate() {
   const msgs = [], d = dateEl.value ? localDate(dateEl.value) : null;
+  if (MAP && form.delivery_type.value === 'envio') {
+    if (!mapPoint) msgs.push('Tocá el mapa para marcar dónde recibís el pedido.');
+    else if (!mapZone) msgs.push('Ese punto queda fuera de nuestra zona de envío.');
+  }
   if (d && [0, 6].includes(d.getDay())) msgs.push('Atendemos de lunes a viernes: elegí otro día.');
   if (d && cart.some(l => products[l.pid].tarta) && !TARTA_DAYS.includes(d.getDay())) msgs.push('Las tartas se hacen solo martes y jueves: cambiá el día o quitalas del pedido.');
   // Horarios del mismo día: deshabilitar los que ya pasaron o no llegan con la anticipación mínima

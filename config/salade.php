@@ -15,6 +15,8 @@ return [
     'kitchen_path' => env('SALADE_KITCHEN_PATH', 'cocina-salade'),
     // Ancho del papel de la impresora de tickets de cocina en mm (80 o 58). SALADE_TICKET_MM en el .env
     'ticket_mm' => (int) env('SALADE_TICKET_MM', 80),
+    // centro por defecto del mapa de envios (Plaza 25 de Mayo, Catamarca); se cambia desde Configuraciones
+    'map_center' => ['lat' => -28.4696, 'lng' => -65.7795],
     'maps_url' => env('SALADE_MAPS_URL', 'https://maps.app.goo.gl/TaZvEYTFaJjMqwRr9'),
 
     // Atención: lunes a viernes, dos turnos (paso de 30 minutos)

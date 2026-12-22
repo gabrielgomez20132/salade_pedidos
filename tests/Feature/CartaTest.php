@@ -244,4 +244,63 @@ class CartaTest extends TestCase
 
         $this->withSession(['panel_ok' => true])->getJson(route('panel.search', ['q' => 'centro']))->assertJsonPath('results.0.id', $o->id);
     }
+
+    public function test_mapa_de_envio_calcula_la_zona_por_distancia_en_el_servidor(): void
+    {
+        $zonas = \App\Models\DeliveryZone::orderBy('sort')->get();
+        $cerca = $zonas[0];    // Casco: hasta 500 m
+        $media = $zonas[1];    // hasta 1200 m
+        $cerca->update(['radius_m' => 500]);
+        $media->update(['radius_m' => 1200]);
+        $cart = [['pid' => $this->id('Ensalada Queen'), 'qty' => 1]];
+        $c = config('salade.map_center');
+
+        // apagado (por defecto): la carta usa el selector de zonas y no muestra el mapa
+        $this->get('/')->assertDontSee('id="mapEl"', false)->assertSee('delivery_zone_id');
+
+        // encendido: aparece el mapa y desaparece el selector
+        \App\Models\Setting::put('map_enabled', '1');
+        $this->get('/')->assertOk()->assertSee('id="mapEl"', false)->assertDontSee('id="delivery_zone_id"', false);
+
+        $envio = fn (float $dLat, array $over = []) => $this->payload($cart, [
+            'delivery_type' => 'envio', 'address' => 'Calle 1', 'lat' => $c['lat'] + $dLat, 'lng' => $c['lng'],
+        ] + $over);
+
+        // sin marcar el mapa: error
+        $this->post('/pedido', $this->payload($cart, ['delivery_type' => 'envio', 'address' => 'Calle 1']))->assertSessionHasErrors('lat');
+        // fuera de la ultima zona (~2,2 km): no se toma el pedido
+        $this->post('/pedido', $envio(0.02))->assertSessionHasErrors('address');
+        $this->assertSame(0, Order::count());
+
+        // ~220 m: zona cercana, con su precio; el delivery_zone_id y el fee del navegador se ignoran
+        $this->post('/pedido', $envio(0.002, ['delivery_zone_id' => $media->id, 'delivery_fee' => 1]))->assertRedirect();
+        $o1 = Order::latest('id')->firstOrFail();
+        $this->assertSame($cerca->id, $o1->delivery_zone_id);
+        $this->assertSame($cerca->price, $o1->delivery_fee);
+        $this->assertNotNull($o1->lat);
+        $this->assertStringContainsString('google.com/maps?q=', $o1->mapUrl());
+
+        // ~890 m: la zona del medio
+        $this->post('/pedido', $envio(0.008))->assertRedirect();
+        $o2 = Order::latest('id')->firstOrFail();
+        $this->assertSame($media->id, $o2->delivery_zone_id);
+        $this->assertSame($media->price, $o2->delivery_fee);
+
+        // el mensaje de WhatsApp lleva la ubicacion para el cadete
+        $page = $this->get(\Illuminate\Support\Facades\URL::signedRoute('gracias', ['order' => $o2->id]))->assertOk();
+        $this->assertStringContainsString('Ubicación: https://www.google.com/maps', urldecode($page->getContent()));
+
+        // retiro: no pide mapa ni guarda coordenadas
+        $this->post('/pedido', $this->payload($cart, ['lat' => $c['lat'], 'lng' => $c['lng']]))->assertRedirect();
+        $o3 = Order::latest('id')->firstOrFail();
+        $this->assertNull($o3->lat);
+        $this->assertSame(0, $o3->delivery_fee);
+    }
+
+    public function test_mapa_sin_zonas_con_radio_queda_apagado(): void
+    {
+        \App\Models\Setting::put('map_enabled', '1');   // prendido pero ninguna zona tiene radio
+        $this->assertFalse(\App\Models\Setting::deliveryMap()['enabled']);
+        $this->get('/')->assertDontSee('id="mapEl"', false);
+    }
 }

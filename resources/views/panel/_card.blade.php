@@ -33,7 +33,7 @@
     </div>
 
     @if ($order->address)
-        <div class="meta">📍 {{ $order->address }}@if ($order->neighborhood) · <strong>Barrio {{ $order->neighborhood }}</strong>@endif</div>
+        <div class="meta">📍 {{ $order->address }}@if ($order->neighborhood) · <strong>Barrio {{ $order->neighborhood }}</strong>@endif @if ($order->mapUrl()) · <a href="{{ $order->mapUrl() }}" target="_blank" rel="noopener">🗺 Ver en el mapa</a>@endif</div>
     @endif
     @if ($order->delivery_fee > 0)
         <div class="meta">🛵 Envío{{ $order->delivery_zone_name ? ' · '.$order->delivery_zone_name : '' }}: <strong>$ {{ number_format($order->delivery_fee, 0, ',', '.') }}</strong> (ya sumado al total)</div>

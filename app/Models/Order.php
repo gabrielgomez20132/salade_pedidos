@@ -108,6 +108,14 @@ class Order extends Model
             && $this->items->contains(fn ($i) => str_starts_with($i->name, 'Tarta'));
     }
 
+    /** Enlace de Google Maps al punto que marco el cliente (null si no uso el mapa). */
+    public function mapUrl(): ?string
+    {
+        return ($this->lat !== null && $this->lng !== null)
+            ? 'https://www.google.com/maps?q='.rtrim(rtrim(number_format((float) $this->lat, 7, '.', ''), '0'), '.').','.rtrim(rtrim(number_format((float) $this->lng, 7, '.', ''), '0'), '.')
+            : null;
+    }
+
     /** "Calle 123 · Barrio Norte" para mostrar la direccion completa. */
     public function fullAddress(): string
     {
