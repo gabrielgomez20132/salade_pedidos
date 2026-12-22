@@ -4,7 +4,7 @@
     $m = fn ($n) => '$ '.number_format((int) $n, 0, ',', '.');
     $d = $closing ?: null;
     // si esta cerrado se muestra lo guardado; si no, el calculo en vivo
-    $v = $d ? $d->only(['orders_count','units','total','paid_total','pending_total','retiro_count','retiro_total','envio_count','envio_total','web_count','manual_count','cancelled_count','open_count','open_total']) : collect($live)->only(['orders_count','units','total','paid_total','pending_total','retiro_count','retiro_total','envio_count','envio_total','web_count','manual_count','cancelled_count','open_count','open_total'])->all();
+    $v = $d ? $d->only(['orders_count','units','total','paid_total','pending_total','retiro_count','retiro_total','envio_count','envio_total','delivery_fee_total','web_count','manual_count','cancelled_count','open_count','open_total']) : collect($live)->only(['orders_count','units','total','paid_total','pending_total','retiro_count','retiro_total','envio_count','envio_total','delivery_fee_total','web_count','manual_count','cancelled_count','open_count','open_total'])->all();
     $lines = $d ? $d->items->map(fn ($i) => ['name' => $i->name, 'category' => $i->category, 'quantity' => $i->quantity, 'total' => $i->total])->all() : $live['lines'];
     $orders = $d ? ($d->detail ?? []) : $live['detail'];
     $catLabels = ['ensalada' => 'Ensalada', 'caliente' => 'Caliente', 'wrap' => 'Wrap', 'tarta' => 'Tarta', 'postre' => 'Postre', 'bebida' => 'Bebida'];
@@ -89,6 +89,7 @@
             <tbody>
                 <tr><td>🛍️ Retiro por el local</td><td>{{ $v['retiro_count'] }}</td><td>{{ $m($v['retiro_total']) }}</td></tr>
                 <tr><td>🛵 Envío a domicilio</td><td>{{ $v['envio_count'] }}</td><td>{{ $m($v['envio_total']) }}</td></tr>
+                <tr><td>&nbsp;&nbsp;↳ de eso, costo de envíos cobrado</td><td>—</td><td>{{ $m($v['delivery_fee_total']) }}</td></tr>
                 <tr><td>📱 Desde la carta web</td><td>{{ $v['web_count'] }}</td><td>—</td></tr>
                 <tr><td>✍️ Cargados a mano / WhatsApp</td><td>{{ $v['manual_count'] }}</td><td>—</td></tr>
             </tbody>

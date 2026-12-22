@@ -249,6 +249,109 @@ class PedidosTest extends TestCase
         $panel->get(route('sales'))->assertSee('Cierre de caja del día');
     }
 
+    public function test_ticket_de_cocina_se_imprime_una_vez_y_vuelve_a_imprimirse_al_reentrar(): void
+    {
+        $o = \App\Models\Order::create([
+            'customer_name' => 'Marta', 'phone' => '3834999888', 'delivery_type' => 'retiro', 'scheduled_time' => '13:00',
+            'delivery_date' => now()->toDateString(), 'status' => 'nuevo', 'notes' => 'Sin sal',
+        ]);
+        $o->items()->create(['name' => 'Ensalada Queen', 'quantity' => 2, 'unit_price' => 1234, 'notes' => 'sin huevo']);
+
+        // sin sesion no se puede
+        $this->get(route('kitchen.tickets.pending'))->assertRedirect(route('login'));
+        $this->get(route('kitchen.tickets.show', $o))->assertRedirect(route('login'));
+        $this->flushSession();
+
+        $panel = $this->withSession(['panel_ok' => true]);
+
+        // en "nuevo" todavia no hay nada para imprimir
+        $panel->get(route('kitchen.tickets.pending'))->assertOk()->assertExactJson(['ids' => []]);
+
+        // al pasar a cocina queda pendiente de imprimir
+        $panel->post(route('orders.status', $o), ['status' => 'preparando']);
+        $panel->get(route('kitchen.tickets.pending'))->assertExactJson(['ids' => [$o->id]]);
+
+        // se "reclama" una sola vez (aunque haya dos pantallas abiertas)
+        $panel->post(route('kitchen.tickets.claim', $o))->assertExactJson(['ok' => true]);
+        $panel->post(route('kitchen.tickets.claim', $o))->assertExactJson(['ok' => false]);
+        $panel->get(route('kitchen.tickets.pending'))->assertExactJson(['ids' => []]);
+        $this->assertNotNull($o->fresh()->kitchen_printed_at);
+
+        // el ticket: platos y notas, sin precios ni telefono
+        $panel->get(route('kitchen.tickets.show', $o))->assertOk()
+            ->assertSee('COCINA')->assertSee('2× Ensalada Queen')->assertSee('sin huevo')->assertSee('Sin sal')->assertSee('#'.$o->id)
+            ->assertDontSee('1.234')->assertDontSee('3834999888');
+        $panel->get(route('kitchen.tickets.test'))->assertOk()->assertSee('TICKET DE PRUEBA');
+
+        // si vuelve a cocina (por ejemplo se reabre), se imprime de nuevo
+        $panel->post(route('orders.status', $o), ['status' => 'listo']);
+        $this->assertNotNull($o->fresh()->kitchen_printed_at);
+        $panel->post(route('orders.status', $o), ['status' => 'preparando']);
+        $this->assertNull($o->fresh()->kitchen_printed_at);
+        $panel->get(route('kitchen.tickets.pending'))->assertExactJson(['ids' => [$o->id]]);
+
+        // omitir: marca como impresos los que ya estaban sin imprimir
+        $panel->post(route('kitchen.tickets.skip'))->assertOk();
+        $panel->get(route('kitchen.tickets.pending'))->assertExactJson(['ids' => []]);
+
+        // la pantalla de cocina trae el interruptor y el boton de reimprimir
+        $panel->get(route('kitchen'))->assertOk()->assertSee('Ticket automático')->assertSee('Reimprimir ticket');
+    }
+
+    public function test_zonas_de_envio_se_editan_y_el_panel_suma_el_envio(): void
+    {
+        $panel = $this->withSession(['panel_ok' => true]);
+        $z1 = \App\Models\DeliveryZone::where('name', 'Casco céntrico')->firstOrFail();
+        $z6 = \App\Models\DeliveryZone::where('name', 'like', 'A 20 cuadras%')->firstOrFail();
+
+        $this->flushSession();
+        $this->post(route('settings.zones'), [])->assertRedirect(route('login'));
+        $panel = $this->withSession(['panel_ok' => true]);
+
+        // Configuraciones muestra las 6 zonas con sus precios
+        $panel->get(route('settings'))->assertOk()->assertSee('Zonas de envío')->assertSee('Casco céntrico')->assertSee('3000', false);
+
+        // un pedido tomado con el precio viejo
+        $viejo = \App\Models\Order::create(['customer_name' => 'Viejo', 'delivery_type' => 'envio', 'address' => 'Calle 1', 'scheduled_time' => '13:00',
+            'delivery_date' => now()->toDateString(), 'delivery_zone_id' => $z1->id, 'delivery_zone_name' => $z1->name, 'delivery_fee' => 1800]);
+
+        // sube el precio, apaga la zona mas lejana y agrega una nueva
+        $zones = \App\Models\DeliveryZone::orderBy('sort')->get()->mapWithKeys(fn ($z) => [$z->id => ['name' => $z->name, 'price' => $z->price] + ($z->id === $z6->id ? [] : ['active' => 1])])->all();
+        $zones[$z1->id]['price'] = 2000;
+        $panel->post(route('settings.zones'), ['zones' => $zones, 'new' => [['name' => 'Fuera de zona', 'price' => 3500], ['name' => '', 'price' => '']]])->assertSessionHasNoErrors();
+        $this->assertSame(2000, $z1->fresh()->price);
+        $this->assertFalse($z6->fresh()->active);
+        $this->assertSame(1, \App\Models\DeliveryZone::where('name', 'Fuera de zona')->count());
+        $this->assertSame(7, \App\Models\DeliveryZone::count());
+        $this->assertSame(1800, $viejo->fresh()->delivery_fee);   // el pedido ya tomado no cambia
+
+        // precio no numerico: error
+        $zones[$z1->id]['price'] = 'abc';
+        $panel->post(route('settings.zones'), ['zones' => $zones])->assertSessionHasErrors();
+
+        // el panel: pedido nuevo con zona suma el envio al total
+        $panel->post('/pedidos', ['customer_name' => 'Nora', 'delivery_type' => 'envio', 'address' => 'Calle 2', 'delivery_zone_id' => $z1->id, 'items' => '1 ensalada queen']);
+        $o = \App\Models\Order::where('customer_name', 'Nora')->firstOrFail();
+        $this->assertSame(2000, $o->delivery_fee);
+        $o->load('items');
+        $this->assertSame($o->itemsTotal() + 2000, $o->total());
+        $panel->get(route('panel'))->assertSee('Envío · Casco céntrico')->assertSee('ya sumado al total');
+
+        // edicion: monto manual distinto al de la zona
+        $panel->put(route('orders.update', $o), ['delivery_type' => 'envio', 'delivery_zone_id' => $z1->id, 'delivery_fee' => 2750, 'address' => 'Calle 2']);
+        $this->assertSame(2750, $o->fresh()->delivery_fee);
+
+        // si pasa a retiro, el envio se quita
+        $panel->put(route('orders.update', $o), ['delivery_type' => 'retiro', 'delivery_zone_id' => $z1->id, 'delivery_fee' => 2750]);
+        $this->assertSame(0, $o->fresh()->delivery_fee);
+        $this->assertNull($o->fresh()->delivery_zone_id);
+
+        // Ventas: los envios cobrados se muestran aparte y estan en el total
+        $viejo->update(['status' => 'entregado']);
+        $viejo->items()->create(['name' => 'Ensalada Queen', 'quantity' => 1, 'unit_price' => 5000]);
+        $panel->get(route('sales'))->assertOk()->assertSee('Envíos cobrados')->assertSeeInOrder(['Total vendido', '$ 6.800']);
+    }
+
     public function test_fotos_se_gestionan_desde_configuraciones(): void
     {
         $p = \App\Models\Product::where('name', 'Ensalada Ibérica')->firstOrFail();

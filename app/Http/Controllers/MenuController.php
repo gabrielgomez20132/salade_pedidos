@@ -47,6 +47,7 @@ class MenuController extends Controller
         return view('menu.index', [
             'categories' => $categories,
             'times' => $this->timeSlots(),
+            'zones' => \App\Models\DeliveryZone::activeList(),
             'shop' => \App\Models\Setting::shopConfig(),
             'serverDate' => now()->toDateString(),
             'serverMinutes' => now()->hour * 60 + now()->minute,
@@ -61,10 +62,14 @@ class MenuController extends Controller
             'delivery_type' => ['required', Rule::in(['retiro', 'envio'])],
             'address' => 'required_if:delivery_type,envio|nullable|string|max:500',
             'neighborhood' => 'nullable|string|max:120',
+            'delivery_zone_id' => ['required_if:delivery_type,envio', 'nullable', 'integer', Rule::exists('delivery_zones', 'id')->where('active', true)],
             'delivery_date' => 'required|date|after_or_equal:today',
             'scheduled_time' => ['required', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
             'notes' => 'nullable|string|max:500',
             'cart' => 'required|string|max:30000',
+        ], [
+            'delivery_zone_id.required_if' => 'Elegí la zona de envío.',
+            'delivery_zone_id.exists' => 'Elegí una zona de envío de la lista.',
         ]);
 
         $cart = json_decode($data['cart'], true);
@@ -130,13 +135,19 @@ class MenuController extends Controller
             $this->fail('cart', 'Las tartas se hacen solo martes y jueves. Cambiá el día o quitalas del pedido.');
         }
 
-        $order = DB::transaction(function () use ($data, $date, $lines) {
+        // el costo de envio sale de la zona elegida, siempre del servidor (nunca del navegador)
+        $zone = $data['delivery_type'] === 'envio' ? \App\Models\DeliveryZone::find($data['delivery_zone_id'] ?? 0) : null;
+
+        $order = DB::transaction(function () use ($data, $date, $lines, $zone) {
             $order = Order::create([
                 'customer_name' => $data['customer_name'],
                 'phone' => $data['phone'],
                 'delivery_type' => $data['delivery_type'],
                 'address' => $data['delivery_type'] === 'envio' ? $data['address'] : null,
                 'neighborhood' => $data['delivery_type'] === 'envio' ? (trim((string) ($data['neighborhood'] ?? '')) ?: null) : null,
+                'delivery_zone_id' => $zone?->id,
+                'delivery_zone_name' => $zone?->name,
+                'delivery_fee' => $zone ? (int) $zone->price : 0,
                 'scheduled_time' => $data['scheduled_time'],
                 'delivery_date' => $date->toDateString(),
                 'notes' => $data['notes'] ?? null,
@@ -158,6 +169,9 @@ class MenuController extends Controller
         $text = "¡Hola Salade Gourmet! Quiero confirmar mi pedido #{$order->id}:\n";
         foreach ($order->items as $i) {
             $text .= "• {$i->quantity}x {$i->name}".($i->notes ? " ({$i->notes})" : '')."\n";
+        }
+        if ($order->delivery_fee > 0) {
+            $text .= 'Envío ('.$order->delivery_zone_name.'): $ '.number_format($order->delivery_fee, 0, ',', '.')."\n";
         }
         $text .= 'Total: $ '.number_format($order->total(), 0, ',', '.')."\n"
             .($order->delivery_type === 'envio' ? 'Envío a: '.$order->fullAddress() : 'Retiro por el local')."\n"

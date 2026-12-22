@@ -35,6 +35,9 @@
     @if ($order->address)
         <div class="meta">📍 {{ $order->address }}@if ($order->neighborhood) · <strong>Barrio {{ $order->neighborhood }}</strong>@endif</div>
     @endif
+    @if ($order->delivery_fee > 0)
+        <div class="meta">🛵 Envío{{ $order->delivery_zone_name ? ' · '.$order->delivery_zone_name : '' }}: <strong>$ {{ number_format($order->delivery_fee, 0, ',', '.') }}</strong> (ya sumado al total)</div>
+    @endif
     {{-- Entregados: solo se ve hasta la direccion/barrio; el resto se despliega con la flechita --}}
     @if ($order->status === 'entregado') <details class="more"><summary>Ver detalle del pedido</summary> @endif
     @if ($order->notes)
@@ -111,6 +114,13 @@
             </div>
             <input name="address" value="{{ $order->address }}" placeholder="Dirección">
             <input name="neighborhood" value="{{ $order->neighborhood }}" placeholder="Barrio">
+            <div class="row">
+                <select name="delivery_zone_id" onchange="var o=this.selectedOptions[0];if(o&&o.dataset.price){this.form.delivery_fee.value=o.dataset.price}">
+                    <option value="">Zona de envío…</option>
+                    @foreach ($zones as $z)<option value="{{ $z->id }}" data-price="{{ $z->price }}" @selected($order->delivery_zone_id == $z->id)>{{ $z->name }} · $ {{ number_format($z->price, 0, ',', '.') }}</option>@endforeach
+                </select>
+                <input type="number" name="delivery_fee" min="0" step="1" value="{{ $order->delivery_fee ?: '' }}" placeholder="Costo envío $" title="Costo de envío (se suma al total)">
+            </div>
             <textarea name="notes" rows="2" placeholder="Notas internas">{{ $order->notes }}</textarea>
             <label><input type="checkbox" name="paid" value="1" style="width:auto" @checked($order->paid)> Pagado</label>
             <button class="btn sm">Guardar</button>
@@ -123,6 +133,9 @@
                 <button class="btn {{ $order->receipt_path ? '' : 'ghost' }} sm" style="{{ $order->receipt_path ? 'background:#1e40af' : '' }}">💲 Marcar pagado</button>
             </form>
         @endunless
+        @if (in_array($order->status, ['preparando', 'listo'], true))
+            <a class="btn ghost sm" style="text-decoration:none" href="{{ route('kitchen.tickets.show', ['order' => $order, 'imprimir' => 1]) }}" target="_blank" rel="noopener" title="Imprimir el ticket de cocina">🖨 Ticket</a>
+        @endif
         @if ($order->nextStatus())
             <form method="post" action="{{ route('orders.status', $order) }}">@csrf
                 <input type="hidden" name="status" value="{{ $order->nextStatus() }}">

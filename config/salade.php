@@ -13,6 +13,8 @@ return [
     // Enlace de Google Maps del local (se puede cambiar desde el panel: Configuraciones)
     // Direccion (privada) de la pantalla de cocina: tomate.com/<esto>. Se puede cambiar con SALADE_KITCHEN_PATH en el .env
     'kitchen_path' => env('SALADE_KITCHEN_PATH', 'cocina-salade'),
+    // Ancho del papel de la impresora de tickets de cocina en mm (80 o 58). SALADE_TICKET_MM en el .env
+    'ticket_mm' => (int) env('SALADE_TICKET_MM', 80),
     'maps_url' => env('SALADE_MAPS_URL', 'https://maps.app.goo.gl/TaZvEYTFaJjMqwRr9'),
 
     // Atención: lunes a viernes, dos turnos (paso de 30 minutos)

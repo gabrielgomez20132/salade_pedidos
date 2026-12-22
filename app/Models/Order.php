@@ -19,6 +19,16 @@ class Order extends Model
 
     public const FLOW = ['nuevo', 'preparando', 'listo', 'entregado'];
 
+    protected static function booted(): void
+    {
+        // cada vez que un pedido pasa (o vuelve) a "En cocina" hay que imprimir su ticket de nuevo
+        static::updating(function (Order $o) {
+            if ($o->isDirty('status') && $o->status === 'preparando' && ! $o->isDirty('kitchen_printed_at')) {
+                $o->kitchen_printed_at = null;
+            }
+        });
+    }
+
     protected function casts(): array
     {
         return [
@@ -26,6 +36,7 @@ class Order extends Model
             'delivery_date' => 'date',
             'delivered_at' => 'datetime',
             'receipt_at' => 'datetime',
+            'kitchen_printed_at' => 'datetime',
         ];
     }
 
@@ -71,10 +82,16 @@ class Order extends Model
         };
     }
 
-    /** Total en pesos del pedido (requiere items cargados). */
-    public function total(): int
+    /** Total de los platos, sin el envio (requiere items cargados). */
+    public function itemsTotal(): int
     {
         return (int) $this->items->sum(fn ($i) => $i->quantity * $i->unit_price);
+    }
+
+    /** Total en pesos del pedido: platos + costo de envio (requiere items cargados). */
+    public function total(): int
+    {
+        return $this->itemsTotal() + (int) $this->delivery_fee;
     }
 
     /** Las tartas se hacen solo martes y jueves. */

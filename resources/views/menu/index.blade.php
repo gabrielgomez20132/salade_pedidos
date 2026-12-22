@@ -225,6 +225,7 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:26px 16px 10px;
         </div>
         <div class="sh-body">
             <div class="blk"><div id="cLines"></div>
+                <div id="feeRow" hidden style="display:flex;justify-content:space-between;font-size:15px;padding:8px 0;border-top:1px dashed var(--line)"></div>
                 <div class="total"><span>Total</span><span id="cTotal"></span></div></div>
 
             <div class="blk">
@@ -234,9 +235,15 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:26px 16px 10px;
                     <label><input type="radio" name="delivery_type" value="envio" @checked(old('delivery_type') === 'envio')><span>Envío<small>zona centro</small></span></label>
                 </div>
                 <p class="hint" style="margin-top:8px" id="retiroHint">Retirás en {{ $shop['address'] }}.</p>
-                <p class="hint" style="margin-top:8px" id="envioHint" hidden>Se cobra un costo mínimo de envío.</p>
+                <p class="hint" style="margin-top:8px" id="envioHint" hidden>El costo del envío depende de la distancia: elegí tu zona más abajo y se suma al total.</p>
                 <div class="field" id="addrBox" hidden style="margin-top:8px"><label for="address">Dirección de entrega</label><input type="text" id="address" name="address" value="{{ old('address') }}" placeholder="Calle, número, piso/depto" autocomplete="street-address"></div>
                 <div class="field" id="barrioBox" hidden style="margin-top:8px"><label for="neighborhood">Barrio</label><input type="text" id="neighborhood" name="neighborhood" value="{{ old('neighborhood') }}" maxlength="120" placeholder="Ej: Centro, Barrio Norte…" autocomplete="off"></div>
+                <div class="field" id="zoneBox" hidden style="margin-top:8px"><label for="delivery_zone_id">Zona de envío</label>
+                    <select id="delivery_zone_id" name="delivery_zone_id">
+                        <option value="">Elegí tu zona…</option>
+                        @foreach ($zones as $z) <option value="{{ $z->id }}" @selected((string) old('delivery_zone_id') === (string) $z->id)>{{ $z->name }} · $ {{ number_format($z->price, 0, ',', '.') }}</option> @endforeach
+                    </select>
+                    <p class="hint" style="margin:6px 0 0">Elegí según la distancia aproximada desde la avenida. Si hay alguna diferencia, el local te avisa.</p></div>
             </div>
 
             <div class="blk">
@@ -370,6 +377,15 @@ const lineText = l => {
   return bits.join(' · ');
 };
 const total = () => cart.reduce((s, l) => s + products[l.pid].price * l.qty, 0);
+const ZONES = @json($zones->mapWithKeys(fn ($z) => [$z->id => ['name' => $z->name, 'price' => (int) $z->price]]));
+const zoneNow = () => { const f = document.getElementById('orderForm'); if (!f || f.delivery_type.value !== 'envio') return null; return ZONES[f.delivery_zone_id.value] || null; };
+const grand = () => total() + (zoneNow() ? zoneNow().price : 0);
+function updateFee() {
+  const z = zoneNow();
+  $('feeRow').hidden = !z; $('feeRow').style.display = z ? 'flex' : 'none';
+  $('feeRow').innerHTML = z ? '<span>Envío · ' + esc(z.name) + '</span><span class="price">' + money(z.price) + '</span>' : '';
+  $('cTotal').textContent = money(grand());
+}
 const count = () => cart.reduce((s, l) => s + l.qty, 0);
 
 function render() {
@@ -389,7 +405,7 @@ function render() {
       </div>
     </div>`).join('')
     : '<p>Todavía no elegiste nada.</p>';
-  $('cTotal').textContent = money(total());
+  updateFee();
   validate();
 }
 document.addEventListener('click', e => {
@@ -425,6 +441,7 @@ function applyTartas() {
 function toggleAddr() {
   const envio = form.delivery_type.value === 'envio';
   $('addrBox').hidden = !envio; $('barrioBox').hidden = !envio; $('address').required = envio;
+  $('zoneBox').hidden = !envio; $('delivery_zone_id').required = envio;
   $('envioHint').hidden = !envio; $('retiroHint').hidden = envio;
 }
 function validate() {
@@ -445,7 +462,8 @@ function validate() {
   applyTartas();
   const w = $('cWarn'); w.hidden = !msgs.length; w.innerHTML = msgs.map(esc).join('<br>');
   $('submitBtn').disabled = !cart.length || msgs.length > 0;
-  $('submitBtn').textContent = cart.length ? 'Confirmar pedido · ' + money(total()) : 'Confirmar pedido';
+  updateFee();
+  $('submitBtn').textContent = cart.length ? 'Confirmar pedido · ' + money(grand()) : 'Confirmar pedido';
 }
 form.addEventListener('change', () => { toggleAddr(); validate(); });
 form.addEventListener('submit', () => { $('cartField').value = JSON.stringify(cart); });

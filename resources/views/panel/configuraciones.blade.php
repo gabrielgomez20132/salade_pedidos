@@ -74,6 +74,30 @@
         <button class="btn" style="margin-top:14px">Guardar datos del local</button>
     </form>
 
+    <h2 style="font-size:16px;color:var(--gd);margin:28px 0 4px">🛵 Zonas de envío</h2>
+    <form method="post" action="{{ route('settings.zones') }}" class="shopform">
+        @csrf
+        <p class="meta" style="margin-top:0">El cliente elige su zona en la carta y el costo se suma solo al total. Si cambiás un precio, vale para los pedidos nuevos: los que ya se tomaron no se modifican. Para sacar una zona, destildala (no se borra, así queda el historial).</p>
+        <style>.zrow{display:grid;grid-template-columns:auto 1fr 120px;gap:8px;align-items:center;margin-bottom:8px}.zrow input[type=text],.zrow input[type=number]{width:100%;min-width:0;font-size:16px;padding:9px 10px;box-sizing:border-box}.zrow input[type=checkbox]{width:20px;height:20px}@media(max-width:520px){.zrow{grid-template-columns:auto 1fr 96px}}</style>
+        @foreach ($allZones as $z)
+            <div class="zrow">
+                <input type="checkbox" name="zones[{{ $z->id }}][active]" value="1" @checked($z->active) title="Activa (se muestra en la carta)">
+                <input type="text" name="zones[{{ $z->id }}][name]" value="{{ old('zones.'.$z->id.'.name', $z->name) }}" maxlength="120" required>
+                <input type="number" name="zones[{{ $z->id }}][price]" value="{{ old('zones.'.$z->id.'.price', $z->price) }}" min="0" step="1" inputmode="numeric" required title="Precio en pesos">
+            </div>
+        @endforeach
+        <p class="meta" style="margin:12px 0 6px"><strong>Agregar zona nueva</strong> (opcional)</p>
+        @foreach ([0, 1] as $n)
+            <div class="zrow">
+                <span></span>
+                <input type="text" name="new[{{ $n }}][name]" placeholder="Nombre de la zona" maxlength="120">
+                <input type="number" name="new[{{ $n }}][price]" placeholder="Precio $" min="0" step="1" inputmode="numeric">
+            </div>
+        @endforeach
+        @if ($errors->has('zones.*') || $errors->has('new.*'))<div class="err">{{ $errors->first() }}</div>@endif
+        <button class="btn" style="margin-top:10px">Guardar zonas de envío</button>
+    </form>
+
     <h2 style="font-size:16px;color:var(--gd);margin:28px 0 4px">👩‍🍳 Pantalla de cocina</h2>
     <div class="shopform">
         <p class="meta" style="margin-top:0">Dirección privada para la cocina: solo muestra los pedidos que están <strong>En cocina</strong> (los que pasás a cocina desde el panel), sin precios ni pagos. Entra con la misma clave del panel. Pasásela solo a quien cocina.</p>
@@ -83,6 +107,15 @@
             <a class="btn ghost" style="text-decoration:none" href="{{ route('kitchen') }}" target="_blank" rel="noopener">Abrir</a>
         </div>
         <p class="meta" style="margin-bottom:0">Para cambiar la dirección: <em>SALADE_KITCHEN_PATH</em> en el .env del servidor.</p>
+        <div style="border-top:1.5px dashed var(--line);margin:16px 0 10px"></div>
+        <h3 style="font-size:15px;color:var(--gd);margin:0 0 4px">🖨 Ticket de cocina automático</h3>
+        <p class="meta" style="margin-top:0">Cuando un pedido pasa a <strong>En cocina</strong>, se imprime solo su ticket en la impresora de la cocina. Sin precios ni datos del cliente.</p>
+        <ol class="meta" style="margin:0 0 0 18px;padding:0;line-height:1.6">
+            <li>En la computadora que tiene la impresora (conectada por USB), instalá el <strong>driver</strong> de la impresora en Windows, dejala como <strong>predeterminada</strong> y en sus Preferencias elegí el papel de <strong>80 mm</strong> (rollo) y el corte automático al final.</li>
+            <li>Abrí Chrome con el acceso directo que lleva <code>--kiosk-printing</code> al final (así imprime sin preguntar). Pasos en la guía de abajo.</li>
+            <li>Entrá a la pantalla de cocina y tocá <strong>🖨 Ticket automático</strong> (queda activo en esa computadora). Con <strong>Probar impresora</strong> sale un ticket de prueba.</li>
+        </ol>
+        <p class="meta" style="margin-bottom:0"><strong>Acceso directo de Chrome:</strong> clic derecho en el acceso directo de Chrome → Propiedades → en "Destino" agregá al final, después de las comillas y con un espacio: <code>--kiosk-printing</code>. Ancho del papel: 80 mm (para 58 mm, poné <em>SALADE_TICKET_MM=58</em> en el .env).</p>
     </div>
     <script>document.getElementById('kcopy').onclick=function(){var i=document.getElementById('kurl');i.select();try{navigator.clipboard.writeText(i.value)}catch(e){document.execCommand('copy')}this.textContent='¡Copiado!';var b=this;setTimeout(function(){b.textContent='Copiar'},2000)}</script>
 

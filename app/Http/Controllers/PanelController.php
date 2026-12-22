@@ -14,6 +14,24 @@ use Illuminate\Validation\Rule;
 
 class PanelController extends Controller
 {
+    public function __construct()
+    {
+        // las zonas de envio las usan las tarjetas y el formulario de pedido nuevo
+        \Illuminate\Support\Facades\View::share('zones', \App\Models\DeliveryZone::activeList());
+    }
+
+    /** Zona y costo de envio de un pedido: si no es envio, 0; si no se escribe el monto, el de la zona. */
+    private function deliveryAttrs(array $data, ?string $type): array
+    {
+        if ($type !== 'envio') {
+            return ['delivery_zone_id' => null, 'delivery_zone_name' => null, 'delivery_fee' => 0];
+        }
+        $zone = ! empty($data['delivery_zone_id']) ? \App\Models\DeliveryZone::find($data['delivery_zone_id']) : null;
+        $fee = (isset($data['delivery_fee']) && $data['delivery_fee'] !== '') ? (int) $data['delivery_fee'] : ($zone ? (int) $zone->price : 0);
+
+        return ['delivery_zone_id' => $zone?->id, 'delivery_zone_name' => $zone?->name, 'delivery_fee' => $fee];
+    }
+
     // ---------- Login ----------
     public function loginForm()
     {
@@ -241,6 +259,8 @@ class PanelController extends Controller
             'delivery_type' => ['nullable', Rule::in(['retiro', 'envio'])],
             'address' => 'nullable|string|max:500',
             'neighborhood' => 'nullable|string|max:120',
+            'delivery_zone_id' => 'nullable|integer|exists:delivery_zones,id',
+            'delivery_fee' => 'nullable|integer|min:0|max:200000',
             'scheduled_time' => ['nullable', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
             'delivery_date' => 'nullable|date',
             'raw_text' => 'nullable|string|max:5000',
@@ -256,6 +276,7 @@ class PanelController extends Controller
             'delivery_type' => $data['delivery_type'] ?? $p['delivery_type'],
             'address' => $data['address'] ?? null,
             'neighborhood' => $data['neighborhood'] ?? null,
+        ] + $this->deliveryAttrs($data, $data['delivery_type'] ?? $p['delivery_type']) + [
             'scheduled_time' => $data['scheduled_time'] ?? $p['time'],
             'delivery_date' => $data['delivery_date'] ?? today()->toDateString(),
             'raw_text' => $data['raw_text'] ?? null,
@@ -299,10 +320,14 @@ class PanelController extends Controller
             'delivery_type' => ['nullable', Rule::in(['retiro', 'envio'])],
             'address' => 'nullable|string|max:500',
             'neighborhood' => 'nullable|string|max:120',
+            'delivery_zone_id' => 'nullable|integer|exists:delivery_zones,id',
+            'delivery_fee' => 'nullable|integer|min:0|max:200000',
             'scheduled_time' => ['nullable', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
             'notes' => 'nullable|string|max:1000',
         ]);
-        $order->update($data + ['paid' => $request->boolean('paid')]);
+        $delivery = $this->deliveryAttrs($data, $data['delivery_type'] ?? null);
+        unset($data['delivery_zone_id'], $data['delivery_fee']);
+        $order->update($data + $delivery + ['paid' => $request->boolean('paid')]);
 
         return back();
     }
@@ -480,6 +505,7 @@ class PanelController extends Controller
             'mapsUrl' => \App\Models\Setting::shopMapsUrl(),
             'alias' => \App\Models\Setting::shopAlias(),
             'titular' => \App\Models\Setting::shopTitular(),
+            'allZones' => \App\Models\DeliveryZone::orderBy('sort')->orderBy('id')->get(),
             'products' => Product::where('category', '!=', 'plan')->orderBy('sort')->get()->groupBy('category'),
         ]);
     }
@@ -527,6 +553,42 @@ class PanelController extends Controller
         }
 
         return back()->with('ok', 'Datos del local guardados.');
+    }
+
+    /** Edita las zonas de envio y sus precios (los pedidos ya tomados no cambian). */
+    public function saveZones(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'zones' => 'nullable|array|max:50',
+            'zones.*.name' => 'required|string|max:120',
+            'zones.*.price' => 'required|integer|min:0|max:200000',
+            'new' => 'nullable|array|max:10',
+            'new.*.name' => 'nullable|string|max:120',
+            'new.*.price' => 'nullable|integer|min:0|max:200000',
+        ], [
+            'zones.*.name.required' => 'Cada zona necesita un nombre.',
+            'zones.*.price.required' => 'Cada zona necesita un precio.',
+            'zones.*.price.integer' => 'El precio tiene que ser un número entero (sin puntos ni comas).',
+            'new.*.price.integer' => 'El precio tiene que ser un número entero (sin puntos ni comas).',
+        ]);
+
+        $sort = 0;
+        foreach ((array) $request->input('zones', []) as $id => $row) {
+            \App\Models\DeliveryZone::whereKey($id)->update([
+                'name' => trim($row['name']),
+                'price' => (int) $row['price'],
+                'active' => ! empty($row['active']),
+                'sort' => ++$sort,
+            ]);
+        }
+        foreach ((array) $request->input('new', []) as $row) {
+            if (trim((string) ($row['name'] ?? '')) === '' || ! isset($row['price']) || $row['price'] === '') {
+                continue;
+            }
+            \App\Models\DeliveryZone::create(['name' => trim($row['name']), 'price' => (int) $row['price'], 'active' => true, 'sort' => ++$sort]);
+        }
+
+        return back()->with('ok', 'Zonas de envío guardadas.');
     }
 
     public function markPaid(Order $order): RedirectResponse
@@ -606,6 +668,7 @@ class PanelController extends Controller
             'retiro' => $sold->where('delivery_type', 'retiro')->count(),
             'envio' => $sold->where('delivery_type', 'envio')->count(),
             'web' => $sold->where('source', 'web')->count(),
+            'delivery_fee' => (int) $sold->sum('delivery_fee'),
         ];
         $totals['pending'] = $totals['total'] - $totals['paid'];
         $totals['avg'] = $totals['orders'] ? (int) round($totals['total'] / $totals['orders']) : 0;

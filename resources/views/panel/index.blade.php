@@ -46,6 +46,11 @@
                 <input type="time" name="scheduled_time" value="{{ old('scheduled_time') }}" title="Horario">
                 <input name="address" value="{{ old('address') }}" placeholder="Dirección (si es envío)">
                 <input name="neighborhood" value="{{ old('neighborhood') }}" placeholder="Barrio (si es envío)">
+                <select name="delivery_zone_id" onchange="var o=this.selectedOptions[0];if(o&&o.dataset.price){this.form.delivery_fee.value=o.dataset.price}">
+                    <option value="">Zona de envío (si es envío)…</option>
+                    @foreach ($zones as $z)<option value="{{ $z->id }}" data-price="{{ $z->price }}" @selected((string) old('delivery_zone_id') === (string) $z->id)>{{ $z->name }} · $ {{ number_format($z->price, 0, ',', '.') }}</option>@endforeach
+                </select>
+                <input type="number" name="delivery_fee" min="0" step="1" value="{{ old('delivery_fee') }}" placeholder="Costo envío $" title="Se suma al total del pedido">
                 <input type="date" name="delivery_date" value="{{ old('delivery_date', $fecha->toDateString()) }}" title="Fecha del pedido">
             </div>
             <p><button class="btn">Guardar pedido</button></p>

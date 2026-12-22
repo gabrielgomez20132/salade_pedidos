@@ -64,6 +64,7 @@ class CashClosingController extends Controller
             'retiro_total' => $sum($sold->where('delivery_type', 'retiro')),
             'envio_count' => $sold->where('delivery_type', 'envio')->count(),
             'envio_total' => $sum($sold->where('delivery_type', 'envio')),
+            'delivery_fee_total' => (int) $sold->sum('delivery_fee'),
             'web_count' => $sold->where('source', 'web')->count(),
             'manual_count' => $sold->where('source', '!=', 'web')->count(),
             'cancelled_count' => $all->where('status', 'cancelado')->count(),

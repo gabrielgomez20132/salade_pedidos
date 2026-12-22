@@ -85,6 +85,51 @@ class CartaTest extends TestCase
         $this->assertSame(1, substr_count($html, 'id="copyAlias"'));
     }
 
+    public function test_envio_suma_el_costo_de_la_zona_y_lo_define_el_servidor(): void
+    {
+        $zona = \App\Models\DeliveryZone::where('name', 'Casco céntrico')->firstOrFail();
+        $this->assertSame(1800, $zona->price);
+        $cart = [['pid' => $this->id('Ensalada Queen'), 'qty' => 1]];
+
+        // la carta ofrece las zonas con su precio
+        $this->get('/')->assertSee('Casco céntrico')->assertSee('1.800', false)->assertSee('A 20 cuadras');
+
+        // envio sin zona: error
+        $this->post('/pedido', $this->payload($cart, ['delivery_type' => 'envio', 'address' => 'Calle 1']))->assertSessionHasErrors('delivery_zone_id');
+        $this->assertSame(0, Order::count());
+
+        // envio con zona: el costo sale del servidor (el "delivery_fee" del navegador se ignora)
+        $res = $this->post('/pedido', $this->payload($cart, ['delivery_type' => 'envio', 'address' => 'Calle 1', 'delivery_zone_id' => $zona->id, 'delivery_fee' => 1]));
+        $res->assertRedirect();
+        $o = Order::with('items')->firstOrFail();
+        $this->assertSame(1800, $o->delivery_fee);
+        $this->assertSame('Casco céntrico', $o->delivery_zone_name);
+        $this->assertSame($o->itemsTotal() + 1800, $o->total());
+
+        $page = $this->get($res->headers->get('Location'))->assertOk();
+        $page->assertSee('Envío')->assertSee('El total ya incluye el costo de envío');
+        // el mensaje de WhatsApp tambien lleva el envio
+        $this->assertStringContainsString('Envío (Casco céntrico): $ 1.800', urldecode($page->getContent()));
+    }
+
+    public function test_retiro_ignora_la_zona_y_no_cobra_envio(): void
+    {
+        $zona = \App\Models\DeliveryZone::firstOrFail();
+        $this->post('/pedido', $this->payload([['pid' => $this->id('Ensalada Queen'), 'qty' => 1]], ['delivery_zone_id' => $zona->id]))->assertRedirect();
+        $o = Order::firstOrFail();
+        $this->assertSame(0, $o->delivery_fee);
+        $this->assertNull($o->delivery_zone_id);
+    }
+
+    public function test_zona_desactivada_no_se_puede_elegir(): void
+    {
+        $zona = \App\Models\DeliveryZone::firstOrFail();
+        $zona->update(['active' => false]);
+        $this->get('/')->assertDontSee($zona->name);
+        $this->post('/pedido', $this->payload([['pid' => $this->id('Ensalada Queen'), 'qty' => 1]], ['delivery_type' => 'envio', 'address' => 'Calle 1', 'delivery_zone_id' => $zona->id]))
+            ->assertSessionHasErrors('delivery_zone_id');
+    }
+
     public function test_envio_exige_direccion(): void
     {
         $this->post('/pedido', $this->payload([['pid' => $this->id('Ensalada Queen'), 'qty' => 1]], ['delivery_type' => 'envio']))

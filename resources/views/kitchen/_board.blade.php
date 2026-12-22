@@ -31,6 +31,7 @@
                             @if ($order->delivery_type === 'envio') 🛵 Envío @elseif ($order->delivery_type === 'retiro') 🛍️ Retiro @endif
                             @if ($late) · <span style="color:#c53030;font-weight:700">de {{ $order->delivery_date->format('d/m') }}</span> @endif
                             · {{ $done }}/{{ $total }} salieron
+                            @if ($order->kitchen_printed_at) · 🖨 {{ $order->kitchen_printed_at->format('H:i') }} @endif
                         </div>
                     </div>
                     <span class="ktime">{{ $order->scheduled_time ?? '--:--' }}</span>
@@ -48,6 +49,7 @@
                         </li>
                     @endforeach
                 </ul>
+                <button type="button" class="btn ghost sm kreprint" data-id="{{ $order->id }}" style="margin-top:10px">🖨 Reimprimir ticket</button>
                 <form method="post" action="{{ route('orders.status', $order) }}">@csrf
                     <input type="hidden" name="status" value="listo">
                     <button class="btn kdone" @disabled($done < $total) title="{{ $done < $total ? 'Tildá todos los platos para habilitarlo' : '' }}">Pedido Listo →</button>

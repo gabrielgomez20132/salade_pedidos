@@ -64,8 +64,11 @@ h2{margin:0 0 6px;font-size:20px}
         @foreach ($order->items as $i)
             <div class="line"><div>{{ $i->quantity }}× {{ $i->name }}@if ($i->notes)<small>{{ $i->notes }}</small>@endif</div><div>$ {{ number_format($i->quantity * $i->unit_price, 0, ',', '.') }}</div></div>
         @endforeach
+        @if ($order->delivery_fee > 0)
+            <div class="line"><div>🛵 Envío<small>{{ $order->delivery_zone_name }}</small></div><div>$ {{ number_format($order->delivery_fee, 0, ',', '.') }}</div></div>
+        @endif
         <div class="total"><span>Total</span><span>$ {{ number_format($order->total(), 0, ',', '.') }}</span></div>
-        @if ($order->delivery_type === 'envio')<p style="font-size:13px;color:#5d6b61;margin:8px 0 0">El costo mínimo de envío se suma al total.</p>@endif
+        @if ($order->delivery_type === 'envio' && $order->delivery_fee > 0)<p style="font-size:13px;color:#5d6b61;margin:8px 0 0">El total ya incluye el costo de envío.</p>@endif
     </div>
 
     <div class="card">

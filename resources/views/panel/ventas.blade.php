@@ -120,6 +120,7 @@ h2.vt{font:700 22px/1.2 'Nunito',sans-serif;color:var(--gd);margin:26px 0 10px}
     <div>
         <span class="pill">🛍️ Retiro <strong>{{ $totals['retiro'] }}</strong></span>
         <span class="pill">🛵 Envío <strong>{{ $totals['envio'] }}</strong></span>
+        @if ($totals['delivery_fee'] > 0)<span class="pill">🛵 Envíos cobrados <strong>{{ $m($totals['delivery_fee']) }}</strong> (incluidos en el total)</span>@endif
         <span class="pill">📱 Desde la carta web <strong>{{ $totals['web'] }}</strong></span>
         @if ($totals['open_orders'])
             <span class="pill warn">🍽️ Sin entregar todavía: <strong>{{ $totals['open_orders'] }}</strong> por {{ $m($totals['open_total']) }} (no suman arriba)</span>
