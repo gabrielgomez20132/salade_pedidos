@@ -238,7 +238,7 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:26px 16px 10px;
                 <p class="hint" style="margin-top:8px" id="envioHint" hidden>@if ($map) Escribí tu dirección y barrio, y tocá «Ubicar en el mapa»: marcamos el lugar y ves el costo del envío. Podés mover el pin si hace falta. @else El costo del envío depende de la distancia: elegí tu zona más abajo y se suma al total. @endif</p>
                 
                 <div class="field" id="addrBox" hidden style="margin-top:8px"><label for="address">Dirección de entrega</label><input type="text" id="address" name="address" value="{{ old('address') }}" placeholder="Calle, número, piso/depto" autocomplete="street-address"></div>
-                <div class="field" id="barrioBox" hidden style="margin-top:8px"><label for="neighborhood">Barrio</label><input type="text" id="neighborhood" name="neighborhood" value="{{ old('neighborhood') }}" maxlength="120" placeholder="Ej: Centro, Barrio Norte…" autocomplete="off"></div>
+                <div class="field" id="barrioBox" hidden style="margin-top:8px"><label for="neighborhood">Barrio (opcional)</label><input type="text" id="neighborhood" name="neighborhood" value="{{ old('neighborhood') }}" maxlength="120" placeholder="Ej: Centro, Barrio Norte…" autocomplete="off"></div>
                 @if ($map)
                 <div class="field" id="mapBox" hidden style="margin-top:8px">
                     <button type="button" class="btn" id="locateBtn" style="width:100%;margin-bottom:8px">📍 Ubicar en el mapa</button>
