@@ -162,6 +162,7 @@ class PanelController extends Controller
                       ->orWhere('phone', 'like', $like)
                       ->orWhere('address', 'like', $like)
                       ->orWhere('neighborhood', 'like', $like)
+                      ->orWhere('address_ref', 'like', $like)
                       ->orWhere('notes', 'like', $like)
                       ->orWhere('raw_text', 'like', $like)
                       ->orWhereHas('items', fn ($i) => $i->where('name', 'like', $like)->orWhere('notes', 'like', $like));
@@ -283,6 +284,7 @@ class PanelController extends Controller
             'delivery_type' => ['nullable', Rule::in(['retiro', 'envio'])],
             'address' => 'nullable|string|max:500',
             'neighborhood' => 'nullable|string|max:120',
+            'address_ref' => 'nullable|string|max:160',
             'delivery_zone_id' => 'nullable|integer|exists:delivery_zones,id',
             'delivery_fee' => 'nullable|integer|min:0|max:200000',
             'scheduled_time' => ['nullable', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
@@ -300,6 +302,7 @@ class PanelController extends Controller
             'delivery_type' => $data['delivery_type'] ?? $p['delivery_type'],
             'address' => $data['address'] ?? null,
             'neighborhood' => $data['neighborhood'] ?? null,
+            'address_ref' => $data['address_ref'] ?? null,
         ] + $this->deliveryAttrs($data, $data['delivery_type'] ?? $p['delivery_type']) + [
             'scheduled_time' => $data['scheduled_time'] ?? $p['time'],
             'delivery_date' => $data['delivery_date'] ?? today()->toDateString(),
@@ -347,6 +350,7 @@ class PanelController extends Controller
             'delivery_type' => ['nullable', Rule::in(['retiro', 'envio'])],
             'address' => 'nullable|string|max:500',
             'neighborhood' => 'nullable|string|max:120',
+            'address_ref' => 'nullable|string|max:160',
             'delivery_zone_id' => 'nullable|integer|exists:delivery_zones,id',
             'delivery_fee' => 'nullable|integer|min:0|max:200000',
             'scheduled_time' => ['nullable', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],

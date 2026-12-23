@@ -50,6 +50,7 @@
             <div id="nEnvio" class="newgrid" hidden>
                 <input name="address" value="{{ old('address') }}" placeholder="Dirección">
                 <input name="neighborhood" value="{{ old('neighborhood') }}" placeholder="Barrio (opcional)">
+                <input name="address_ref" value="{{ old('address_ref') }}" maxlength="160" placeholder="Referencia (opcional): portón negro, primer piso…">
                 <select name="delivery_zone_id" id="nZone">
                     <option value="">Zona de envío…</option>
                     @foreach ($zones as $z)<option value="{{ $z->id }}" data-price="{{ $z->price }}" @selected((string) old('delivery_zone_id') === (string) $z->id)>{{ $z->name }} · $ {{ number_format($z->price, 0, ',', '.') }}</option>@endforeach

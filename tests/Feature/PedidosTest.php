@@ -673,6 +673,27 @@ class PedidosTest extends TestCase
         $this->get(route('sales'))->assertSee('Sin definir')->assertSee('<tr class="vtotal"><td>Total</td><td>4</td><td>$ 25.000</td>', false);
     }
 
+    public function test_ventas_muestra_cinco_barrios_y_el_resto_se_despliega(): void
+    {
+        $envio = fn (string $barrio) => Order::create(['customer_name' => 'X', 'delivery_type' => 'envio', 'address' => 'Calle 1', 'neighborhood' => $barrio,
+            'delivery_date' => today()->toDateString(), 'source' => 'web', 'status' => 'entregado']);
+        foreach (range(1, 5) as $n) {
+            $envio('Zona '.$n);
+            $envio('Zona '.$n);
+        }
+        $panel = $this->withSession(['panel_ok' => true]);
+        $panel->get(route('sales'))->assertOk()->assertSee('Zona 5')->assertDontSee('Ver más barrios');   // con 5 no hace falta el boton
+
+        $envio('Barrio Lejano');
+        $envio('Barrio Remoto');
+        $html = $panel->get(route('sales'))->assertOk()->assertSee('Ver más barrios (2)')->getContent();
+        [$visible, $oculto] = explode('<details class="vmore">', $html, 2);
+        $this->assertStringContainsString('Zona 1', $visible);
+        $this->assertStringNotContainsString('Barrio Lejano', $visible);
+        $this->assertStringContainsString('Barrio Lejano', $oculto);
+        $this->assertStringContainsString('Barrio Remoto', $oculto);
+    }
+
     public function test_panel_marca_paga_en_el_local(): void
     {
         $this->login();

@@ -36,6 +36,7 @@
 
     @if ($order->address)
         <div class="meta">📍 {{ $order->address }}@if ($order->neighborhood) · <strong>Barrio {{ $order->neighborhood }}</strong>@endif @if ($order->mapUrl()) · <a href="{{ $order->mapUrl() }}" target="_blank" rel="noopener">🗺 Ver en el mapa</a>@endif</div>
+        @if ($order->address_ref)<div class="meta">🏠 <strong>Referencia:</strong> {{ $order->address_ref }}</div>@endif
     @endif
     @if ($order->fee_pending)
         @php
@@ -123,6 +124,7 @@
             </div>
             <input name="address" value="{{ $order->address }}" placeholder="Dirección">
             <input name="neighborhood" value="{{ $order->neighborhood }}" placeholder="Barrio">
+            <input name="address_ref" value="{{ $order->address_ref }}" maxlength="160" placeholder="Referencia para encontrar la casa">
             <div class="row">
                 <select name="delivery_zone_id" onchange="var o=this.selectedOptions[0];if(o&&o.dataset.price){this.form.delivery_fee.value=o.dataset.price}">
                     <option value="">Zona de envío…</option>

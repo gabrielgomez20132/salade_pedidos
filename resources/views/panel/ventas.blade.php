@@ -63,6 +63,10 @@ h2.vt{font:700 22px/1.2 'Nunito',sans-serif;color:var(--gd);margin:26px 0 10px}
 .mini small{display:block;color:var(--mut);font-size:12px}
 .mini strong{display:block;font:700 22px/1.15 'Barlow Condensed',sans-serif;margin-top:2px}
 .mini em{display:block;font-style:normal;color:var(--mut);font-size:11.5px;margin-top:1px}
+.hoods{table-layout:fixed}.hoods th:nth-child(1),.hoods td:nth-child(1){width:64%;overflow-wrap:anywhere}.hoods th:nth-child(2),.hoods td:nth-child(2){width:14%}
+.vmore{margin:0;border-top:1px solid var(--line)}
+.vmore summary{list-style:none;text-align:center;padding:12px;color:var(--gd);font-weight:600;cursor:pointer}.vmore summary::-webkit-details-marker{display:none}.vmore summary:hover{background:#f1f7f2}
+.vmore[open] summary{border-bottom:1px solid var(--line)}.vmore .ce,.vmore[open] .ab{display:none}.vmore[open] .ce{display:inline}
 .hrs{display:flex;align-items:flex-end;gap:8px;padding:16px 14px 10px;min-height:150px;overflow-x:auto}
 .hrs .hcol{flex:1;min-width:58px;text-align:center;font-size:12px;color:var(--mut)}
 .hrs .hcol b{display:block;font-weight:600;color:var(--ink,#222);font-size:13px}
@@ -268,14 +272,27 @@ h2.vt{font:700 22px/1.2 'Nunito',sans-serif;color:var(--gd);margin:26px 0 10px}
         @if (count($hoods))
             <h2 class="vt">Barrios con más envíos</h2>
             <div class="vcard">
-                <table class="vtable">
+                {{-- a la vista los 5 primeros; el resto se despliega --}}
+                <table class="vtable hoods">
                     <thead><tr><th>Barrio</th><th>Envíos</th><th>Importe</th></tr></thead>
                     <tbody>
-                    @foreach ($hoods as $h)
+                    @foreach (array_slice($hoods, 0, 5) as $h)
                         <tr><td>{{ $h['name'] }}<div class="bar"><i style="width:{{ round($h['orders'] * 100 / $maxHood) }}%"></i></div></td><td><strong>{{ $h['orders'] }}</strong></td><td>{{ $m($h['total']) }}</td></tr>
                     @endforeach
                     </tbody>
                 </table>
+                @if (count($hoods) > 5)
+                    <details class="vmore">
+                        <summary><span class="ab">▼ Ver más barrios ({{ count($hoods) - 5 }})</span><span class="ce">▲ Ocultar</span></summary>
+                        <table class="vtable hoods">
+                            <tbody>
+                            @foreach (array_slice($hoods, 5) as $h)
+                                <tr><td>{{ $h['name'] }}<div class="bar"><i style="width:{{ round($h['orders'] * 100 / $maxHood) }}%"></i></div></td><td><strong>{{ $h['orders'] }}</strong></td><td>{{ $m($h['total']) }}</td></tr>
+                            @endforeach
+                            </tbody>
+                        </table>
+                    </details>
+                @endif
             </div>
         @endif
 

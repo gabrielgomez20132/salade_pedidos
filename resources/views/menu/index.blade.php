@@ -239,6 +239,7 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:26px 16px 10px;
                 
                 <div class="field" id="addrBox" hidden style="margin-top:8px"><label for="address">Dirección de entrega</label><input type="text" id="address" name="address" value="{{ old('address') }}" placeholder="Calle, número, piso/depto" autocomplete="street-address"></div>
                 <div class="field" id="barrioBox" hidden style="margin-top:8px"><label for="neighborhood">Barrio (opcional)</label><input type="text" id="neighborhood" name="neighborhood" value="{{ old('neighborhood') }}" maxlength="120" placeholder="Ej: Centro, Barrio Norte…" autocomplete="off"></div>
+                <div class="field" id="refBox" hidden style="margin-top:8px"><label for="address_ref">Referencia para encontrar la casa (opcional)</label><input type="text" id="address_ref" name="address_ref" value="{{ old('address_ref') }}" maxlength="160" placeholder="Ej: portón negro, primer piso, frente a la plaza" autocomplete="off"></div>
                 @if ($map)
                 <div class="field" id="mapBox" hidden style="margin-top:8px">
                     <button type="button" class="btn" id="locateBtn" style="width:100%;margin-bottom:8px">📍 Ubicar en el mapa</button>
@@ -546,7 +547,7 @@ function initMap() {
 }
 function toggleAddr() {
   const envio = form.delivery_type.value === 'envio';
-  $('addrBox').hidden = !envio; $('barrioBox').hidden = !envio; $('address').required = envio;
+  $('addrBox').hidden = !envio; $('barrioBox').hidden = !envio; $('refBox').hidden = !envio; $('address').required = envio;
   if (MAP) { $('mapBox').hidden = !envio; if (envio) initMap(); }
   else { $('zoneBox').hidden = !envio; $('delivery_zone_id').required = envio; }
   $('envioHint').hidden = !envio; $('retiroHint').hidden = envio;

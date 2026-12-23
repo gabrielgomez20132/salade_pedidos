@@ -82,6 +82,7 @@ class MenuController extends Controller
             'delivery_type' => ['required', Rule::in(['retiro', 'envio'])],
             'address' => 'required_if:delivery_type,envio|nullable|string|max:500',
             'neighborhood' => 'nullable|string|max:120',
+            'address_ref' => 'nullable|string|max:160',
             'delivery_zone_id' => [$mapOn ? 'nullable' : 'required_if:delivery_type,envio', 'nullable', 'integer', Rule::exists('delivery_zones', 'id')->where('active', true)],
             'lat' => ['nullable', 'numeric', 'between:-90,90'],
             'lng' => ['nullable', 'numeric', 'between:-180,180'],
@@ -184,6 +185,7 @@ class MenuController extends Controller
                 'delivery_type' => $data['delivery_type'],
                 'address' => $data['delivery_type'] === 'envio' ? $data['address'] : null,
                 'neighborhood' => $data['delivery_type'] === 'envio' ? (trim((string) ($data['neighborhood'] ?? '')) ?: null) : null,
+                'address_ref' => $data['delivery_type'] === 'envio' ? (trim((string) ($data['address_ref'] ?? '')) ?: null) : null,
                 'lat' => $point ? round((float) $data['lat'], 7) : null,
                 'lng' => $point ? round((float) $data['lng'], 7) : null,
                 'delivery_zone_id' => $zone?->id,
@@ -219,7 +221,7 @@ class MenuController extends Controller
             $text .= 'Envío ('.$order->delivery_zone_name.'): $ '.number_format($order->delivery_fee, 0, ',', '.')."\n";
         }
         $text .= 'Total: $ '.number_format($order->total(), 0, ',', '.')."\n"
-            .($order->delivery_type === 'envio' ? 'Envío a: '.$order->fullAddress().($order->mapUrl() ? "\nUbicación: ".$order->mapUrl() : '') : 'Retiro por el local')."\n"
+            .($order->delivery_type === 'envio' ? 'Envío a: '.$order->fullAddress().($order->address_ref ? "\nReferencia: ".$order->address_ref : '').($order->mapUrl() ? "\nUbicación: ".$order->mapUrl() : '') : 'Retiro por el local')."\n"
             .'Día y hora: '.$order->delivery_date->format('d/m').' '.$order->scheduled_time." hs\n"
             ."A nombre de: {$order->customer_name}";
         if ($order->notes) {
@@ -229,7 +231,7 @@ class MenuController extends Controller
         $number = \App\Models\Setting::shopWhatsapp();
         $help = "¡Hola Salade Gourmet! Tengo una consulta sobre mi pedido #{$order->id} (a nombre de {$order->customer_name}, ".$order->delivery_date->format('d/m').' '.$order->scheduled_time.' hs): ';
 
-        $fee = "¡Hola Salade Gourmet! Hice el pedido #{$order->id} (a nombre de {$order->customer_name}, ".$order->delivery_date->format('d/m').' '.$order->scheduled_time.' hs) con envío a: '.$order->fullAddress().($order->mapUrl() ? ' · Ubicación: '.$order->mapUrl() : '').'. ¿Cuánto sale el envío?';
+        $fee = "¡Hola Salade Gourmet! Hice el pedido #{$order->id} (a nombre de {$order->customer_name}, ".$order->delivery_date->format('d/m').' '.$order->scheduled_time.' hs) con envío a: '.$order->fullAddress().($order->address_ref ? ' ('.$order->address_ref.')' : '').($order->mapUrl() ? ' · Ubicación: '.$order->mapUrl() : '').'. ¿Cuánto sale el envío?';
 
         return view('menu.thanks', [
             'order' => $order,

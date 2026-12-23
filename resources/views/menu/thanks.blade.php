@@ -41,7 +41,7 @@ h2{margin:0 0 6px;font-size:20px}
     <div class="card">
         <h2>¡Gracias, {{ $order->customer_name }}! Recibimos tu pedido #{{ $order->id }}</h2>
         <p style="margin:4px 0 0">
-            {{ $order->delivery_type === 'envio' ? 'Envío a '.$order->fullAddress() : 'Retiro por el local ('.$shop['address'].')' }}
+            {{ $order->delivery_type === 'envio' ? 'Envío a '.$order->fullAddress().($order->address_ref ? ' (referencia: '.$order->address_ref.')' : '') : 'Retiro por el local ('.$shop['address'].')' }}
             · {{ $order->delivery_date->translatedFormat('l d/m') }} a las {{ $order->scheduled_time }} hs
         </p>
     </div>

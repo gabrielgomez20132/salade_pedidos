@@ -350,6 +350,37 @@ class CartaTest extends TestCase
         $this->withSession(['panel_ok' => true])->getJson(route('panel.search', ['q' => 'centro']))->assertJsonPath('results.0.id', $o->id);
     }
 
+    public function test_referencia_de_la_casa_se_guarda_y_sale_en_gracias_ticket_y_panel(): void
+    {
+        $zona = \App\Models\DeliveryZone::orderBy('sort')->firstOrFail();
+        $cart = [['pid' => $this->id('Ensalada Queen'), 'qty' => 1]];
+        $envio = ['delivery_type' => 'envio', 'address' => 'Rivadavia 335', 'neighborhood' => 'Centro', 'delivery_zone_id' => $zona->id];
+        $this->get('/')->assertOk()->assertSee('Referencia para encontrar la casa (opcional)');
+
+        $r = $this->post('/pedido', $this->payload($cart, $envio + ['address_ref' => ' Portón negro, primer piso ']))->assertSessionHasNoErrors();
+        $o = Order::latest('id')->firstOrFail();
+        $this->assertSame('Portón negro, primer piso', $o->address_ref);
+        $this->assertSame('Centro', $o->neighborhood);      // el barrio queda limpio
+        $this->get($r->headers->get('Location'))->assertOk()->assertSee('referencia: Portón negro, primer piso');
+
+        $panel = $this->withSession(['panel_ok' => true]);
+        $panel->get(route('kitchen.tickets.show', $o))->assertOk()
+            ->assertSeeInOrder(['ENVÍO A: Rivadavia 335 · Barrio Centro', 'Ref: Portón negro, primer piso', 'Tel:']);
+        $panel->get(route('panel', ['fecha' => $o->delivery_date->toDateString()]))->assertOk()->assertSee('Referencia:')->assertSee('Portón negro, primer piso');
+
+        // se corrige desde el panel
+        $panel->put(route('orders.update', $o), ['delivery_type' => 'envio', 'address' => 'Rivadavia 335', 'address_ref' => 'Rejas blancas']);
+        $this->assertSame('Rejas blancas', $o->fresh()->address_ref);
+
+        // es opcional, y en los retiros no se guarda
+        $this->post('/pedido', $this->payload($cart, $envio))->assertSessionHasNoErrors();
+        $sin = Order::latest('id')->firstOrFail();
+        $this->assertNull($sin->address_ref);
+        $panel->get(route('kitchen.tickets.show', $sin))->assertDontSee('Ref:');
+        $this->post('/pedido', $this->payload($cart, ['address_ref' => 'algo']))->assertSessionHasNoErrors();
+        $this->assertNull(Order::latest('id')->firstOrFail()->address_ref);
+    }
+
     public function test_mapa_de_envio_calcula_la_zona_por_distancia_en_el_servidor(): void
     {
         $zonas = \App\Models\DeliveryZone::orderBy('sort')->get();
