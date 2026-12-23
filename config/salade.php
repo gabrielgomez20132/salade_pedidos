@@ -15,6 +15,8 @@ return [
     'kitchen_path' => env('SALADE_KITCHEN_PATH', 'cocina-salade'),
     // Ancho del papel de la impresora de tickets de cocina en mm (80 o 58). SALADE_TICKET_MM en el .env
     'ticket_mm' => (int) env('SALADE_TICKET_MM', 80),
+    // pedidos por minuto que puede enviar una misma IP desde la carta (para pruebas de carga: SALADE_ORDER_THROTTLE=100000 en el .env local)
+    'order_throttle' => (int) env('SALADE_ORDER_THROTTLE', 10),
     // centro por defecto del mapa de envios: el local (Pasaje Cesar Carrizo 334, Catamarca); se cambia desde Configuraciones
     'map_center' => ['lat' => -28.4643112, 'lng' => -65.7675133],
     'maps_url' => env('SALADE_MAPS_URL', 'https://maps.app.goo.gl/TaZvEYTFaJjMqwRr9'),

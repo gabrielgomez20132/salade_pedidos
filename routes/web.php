@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Route;
 
 // ---- Carta digital pública (clientes) ----
 Route::get('/', [MenuController::class, 'index'])->name('menu');
-Route::post('/pedido', [MenuController::class, 'store'])->middleware('throttle:10,1')->name('menu.store');
+Route::post('/pedido', [MenuController::class, 'store'])->middleware('throttle:'.config('salade.order_throttle', 10).',1')->name('menu.store');
 Route::get('/gracias/{order}', [MenuController::class, 'thanks'])->middleware('signed')->name('gracias');
 Route::post('/gracias/{order}/comprobante', [MenuController::class, 'receipt'])->middleware(['signed', 'throttle:10,1'])->name('gracias.comprobante');
 Route::post('/gracias/{order}/pago', [MenuController::class, 'payMethod'])->middleware(['signed', 'throttle:20,1'])->name('gracias.pago');
