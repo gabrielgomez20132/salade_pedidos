@@ -312,17 +312,29 @@ class CartaTest extends TestCase
             'delivery_type' => 'envio', 'address' => 'Calle 1', 'lat' => $c['lat'] + $dLat, 'lng' => $c['lng'],
         ] + $over);
 
-        // sin marcar el mapa: error
-        $this->post('/pedido', $this->payload($cart, ['delivery_type' => 'envio', 'address' => 'Calle 1']))->assertSessionHasErrors('lat');
-        // fuera de la ultima zona (~2,2 km): no se toma el pedido
-        $this->post('/pedido', $envio(0.02))->assertSessionHasErrors('address');
-        $this->assertSame(0, Order::count());
+        // sin marcar el mapa: pasa igual con la direccion escrita, envio a coordinar por WhatsApp
+        $this->post('/pedido', $this->payload($cart, ['delivery_type' => 'envio', 'address' => 'Calle 1']))->assertSessionHasNoErrors()->assertRedirect();
+        $sinPin = Order::latest('id')->firstOrFail();
+        $this->assertTrue($sinPin->fee_pending);
+        $this->assertSame(0, $sinPin->delivery_fee);
+        $this->assertNull($sinPin->lat);
+        $this->assertSame('Calle 1', $sinPin->address);
+
+        // fuera de la ultima zona (~2,2 km): tambien pasa, con la ubicacion guardada y el envio a coordinar
+        $this->post('/pedido', $envio(0.02))->assertSessionHasNoErrors()->assertRedirect();
+        $fuera = Order::latest('id')->firstOrFail();
+        $this->assertTrue($fuera->fee_pending);
+        $this->assertSame(0, $fuera->delivery_fee);
+        $this->assertNull($fuera->delivery_zone_id);
+        $this->assertNotNull($fuera->lat);
+        $this->assertSame(2, Order::count());
 
         // ~220 m: zona cercana, con su precio; el delivery_zone_id y el fee del navegador se ignoran
         $this->post('/pedido', $envio(0.002, ['delivery_zone_id' => $media->id, 'delivery_fee' => 1]))->assertRedirect();
         $o1 = Order::latest('id')->firstOrFail();
         $this->assertSame($cerca->id, $o1->delivery_zone_id);
         $this->assertSame($cerca->price, $o1->delivery_fee);
+        $this->assertFalse($o1->fee_pending);
         $this->assertNotNull($o1->lat);
         $this->assertStringContainsString('google.com/maps?q=', $o1->mapUrl());
 
@@ -340,6 +352,41 @@ class CartaTest extends TestCase
         $o3 = Order::latest('id')->firstOrFail();
         $this->assertNull($o3->lat);
         $this->assertSame(0, $o3->delivery_fee);
+    }
+
+    public function test_envio_fuera_de_zona_avisa_en_gracias_y_se_resuelve_en_el_panel(): void
+    {
+        $zona = \App\Models\DeliveryZone::orderBy('sort')->firstOrFail();
+        $zona->update(['radius_m' => 500]);
+        \App\Models\Setting::put('map_enabled', '1');
+        $c = config('salade.map_center');
+        $cart = [['pid' => $this->id('Ensalada Queen'), 'qty' => 1]];
+
+        $r = $this->post('/pedido', $this->payload($cart, [
+            'delivery_type' => 'envio', 'address' => 'Ruta 38 km 5', 'lat' => $c['lat'] + 0.05, 'lng' => $c['lng'],
+        ]));
+        $r->assertRedirect();
+        $o = Order::latest('id')->firstOrFail();
+        $this->assertTrue($o->fee_pending);
+
+        // Gracias: avisa que el envio se coordina y ofrece WhatsApp, aunque todavia no haya forma de pago
+        $this->get($r->headers->get('Location'))->assertOk()
+            ->assertSee('Coordinamos el costo del envío')
+            ->assertSee('Consultar costo del envío por WhatsApp')
+            ->assertSee('Total (sin envío)')
+            ->assertSee('wa.me/5493834123456', false);
+
+        // panel: la tarjeta lo marca como pendiente de acordar
+        $panel = $this->withSession(['panel_ok' => true]);
+        $panel->get(route('panel'))->assertOk()->assertSee('Envío a coordinar')->assertSee('Falta acordar el costo del envío');
+
+        // al cargar el costo desde el panel se suma al total y deja de estar pendiente
+        $panel->put(route('orders.update', $o), ['customer_name' => $o->customer_name, 'delivery_type' => 'envio', 'address' => $o->address, 'delivery_fee' => 3500])->assertRedirect();
+        $o->refresh();
+        $this->assertFalse($o->fee_pending);
+        $this->assertSame(3500, $o->delivery_fee);
+        $this->assertSame($o->itemsTotal() + 3500, $o->total());
+        $panel->get(route('panel'))->assertDontSee('Falta acordar el costo del envío');
     }
 
     public function test_mapa_sin_zonas_con_radio_queda_apagado(): void

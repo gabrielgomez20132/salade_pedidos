@@ -353,6 +353,11 @@ class PanelController extends Controller
             'notes' => 'nullable|string|max:1000',
         ]);
         $delivery = $this->deliveryAttrs($data, $data['delivery_type'] ?? null);
+        // envio "a coordinar": se resuelve al cargar un costo (aunque sea 0 = sin cargo) o si deja de ser envio
+        $feeSent = isset($data['delivery_fee']) && $data['delivery_fee'] !== '';
+        if ($order->fee_pending && ($delivery['delivery_fee'] > 0 || $feeSent || ($data['delivery_type'] ?? null) === 'retiro')) {
+            $delivery['fee_pending'] = false;
+        }
         unset($data['delivery_zone_id'], $data['delivery_fee']);
         $order->update($data + $delivery + ['paid' => $request->boolean('paid')]);
 

@@ -83,8 +83,8 @@ class MenuController extends Controller
             'address' => 'required_if:delivery_type,envio|nullable|string|max:500',
             'neighborhood' => 'nullable|string|max:120',
             'delivery_zone_id' => [$mapOn ? 'nullable' : 'required_if:delivery_type,envio', 'nullable', 'integer', Rule::exists('delivery_zones', 'id')->where('active', true)],
-            'lat' => [$mapOn ? 'required_if:delivery_type,envio' : 'nullable', 'nullable', 'numeric', 'between:-90,90'],
-            'lng' => [$mapOn ? 'required_if:delivery_type,envio' : 'nullable', 'nullable', 'numeric', 'between:-180,180'],
+            'lat' => ['nullable', 'numeric', 'between:-90,90'],
+            'lng' => ['nullable', 'numeric', 'between:-180,180'],
             'delivery_date' => 'required|date|after_or_equal:today',
             'scheduled_time' => ['required', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
             'notes' => 'nullable|string|max:500',
@@ -92,8 +92,6 @@ class MenuController extends Controller
         ], [
             'delivery_zone_id.required_if' => 'Elegí la zona de envío.',
             'delivery_zone_id.exists' => 'Elegí una zona de envío de la lista.',
-            'lat.required_if' => 'Tocá el mapa para marcar dónde recibís el pedido.',
-            'lng.required_if' => 'Tocá el mapa para marcar dónde recibís el pedido.',
         ]);
 
         $cart = json_decode($data['cart'], true);
@@ -162,20 +160,22 @@ class MenuController extends Controller
         // el costo de envio sale de la zona elegida, siempre del servidor (nunca del navegador)
         $zone = null;
         $point = false;
+        $feePending = false;
         if ($data['delivery_type'] === 'envio') {
             if ($mapOn) {
-                // con mapa: la zona sale de la distancia al punto marcado, calculada aca (nunca del navegador)
-                $zone = \App\Models\DeliveryZone::forPoint((float) $data['lat'], (float) $data['lng']);
-                if (! $zone) {
-                    $this->fail('address', 'Ese punto queda fuera de nuestra zona de envío. Escribinos por WhatsApp y lo vemos.');
-                }
-                $point = true;
+                // con mapa: la zona sale de la distancia al punto marcado, calculada aca (nunca del navegador).
+                // Si el punto cae fuera de las zonas (o no se pudo ubicar), el pedido pasa igual con la direccion
+                // escrita y el costo del envio se coordina por WhatsApp.
+                $hasPoint = isset($data['lat'], $data['lng']) && $data['lat'] !== '' && $data['lng'] !== '';
+                $zone = $hasPoint ? \App\Models\DeliveryZone::forPoint((float) $data['lat'], (float) $data['lng']) : null;
+                $point = $hasPoint;
+                $feePending = ! $zone;
             } else {
                 $zone = \App\Models\DeliveryZone::find($data['delivery_zone_id'] ?? 0);
             }
         }
 
-        $order = DB::transaction(function () use ($data, $date, $lines, $zone, $point) {
+        $order = DB::transaction(function () use ($data, $date, $lines, $zone, $point, $feePending) {
             $order = Order::create([
                 'customer_name' => $data['customer_name'],
                 'phone' => $data['phone'],
@@ -187,6 +187,7 @@ class MenuController extends Controller
                 'delivery_zone_id' => $zone?->id,
                 'delivery_zone_name' => $zone?->name,
                 'delivery_fee' => $zone ? (int) $zone->price : 0,
+                'fee_pending' => $feePending,
                 'scheduled_time' => $data['scheduled_time'],
                 'delivery_date' => $date->toDateString(),
                 'notes' => $data['notes'] ?? null,
@@ -209,6 +210,9 @@ class MenuController extends Controller
         foreach ($order->items as $i) {
             $text .= "• {$i->quantity}x {$i->name}".($i->notes ? " ({$i->notes})" : '')."\n";
         }
+        if ($order->fee_pending) {
+            $text .= "Envío: a coordinar (mi dirección está fuera de la zona, ¿me confirman el costo?)\n";
+        }
         if ($order->delivery_fee > 0) {
             $text .= 'Envío ('.$order->delivery_zone_name.'): $ '.number_format($order->delivery_fee, 0, ',', '.')."\n";
         }
@@ -223,8 +227,11 @@ class MenuController extends Controller
         $number = \App\Models\Setting::shopWhatsapp();
         $help = "¡Hola Salade Gourmet! Tengo una consulta sobre mi pedido #{$order->id} (a nombre de {$order->customer_name}, ".$order->delivery_date->format('d/m').' '.$order->scheduled_time.' hs): ';
 
+        $fee = "¡Hola Salade Gourmet! Hice el pedido #{$order->id} (a nombre de {$order->customer_name}, ".$order->delivery_date->format('d/m').' '.$order->scheduled_time.' hs) con envío a: '.$order->fullAddress().($order->mapUrl() ? ' · Ubicación: '.$order->mapUrl() : '').'. ¿Cuánto sale el envío?';
+
         return view('menu.thanks', [
             'order' => $order,
+            'feeUrl' => $number ? 'https://wa.me/'.$number.'?text='.rawurlencode($fee) : null,
             'mapsUrl' => \App\Models\Setting::shopMapsUrl(),
             'waUrl' => $number ? 'https://wa.me/'.$number.'?text='.rawurlencode($text) : null,
             'helpUrl' => $number ? 'https://wa.me/'.$number.'?text='.rawurlencode($help) : null,

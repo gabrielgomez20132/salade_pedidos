@@ -68,9 +68,24 @@ h2{margin:0 0 6px;font-size:20px}
         @if ($order->delivery_fee > 0)
             <div class="line"><div>🛵 Envío<small>{{ $order->delivery_zone_name }}</small></div><div>$ {{ number_format($order->delivery_fee, 0, ',', '.') }}</div></div>
         @endif
-        <div class="total"><span>Total</span><span>$ {{ number_format($order->total(), 0, ',', '.') }}</span></div>
+        @if ($order->fee_pending)
+            <div class="line"><div>🛵 Envío</div><div style="font-size:13px;color:#8a5a00">a coordinar</div></div>
+        @endif
+        <div class="total"><span>{{ $order->fee_pending ? 'Total (sin envío)' : 'Total' }}</span><span>$ {{ number_format($order->total(), 0, ',', '.') }}</span></div>
         @if ($order->delivery_type === 'envio' && $order->delivery_fee > 0)<p style="font-size:13px;color:#5d6b61;margin:8px 0 0">El total ya incluye el costo de envío.</p>@endif
     </div>
+
+    @if ($order->fee_pending)
+        <div class="card" id="envioCoordinar" style="border:2px solid #e9c46a">
+            <h2>🛵 Coordinamos el costo del envío</h2>
+            <p style="margin:0 0 12px">Tu dirección queda fuera de nuestra zona de envío habitual. Tu pedido ya está registrado: consultanos por WhatsApp cuánto sale el envío y lo acordamos.</p>
+            @if ($feeUrl)
+                <a class="btn wa" href="{{ $feeUrl }}" target="_blank" rel="noopener">Consultar costo del envío por WhatsApp</a>
+            @else
+                <div class="alert">Tu pedido ya quedó registrado. Nos comunicaremos con vos para acordar el envío.</div>
+            @endif
+        </div>
+    @endif
 
     @php $canChoose = ! $order->paid && ! $order->receipt_path; $envio = $order->delivery_type === 'envio'; @endphp
     <div class="card">

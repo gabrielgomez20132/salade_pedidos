@@ -399,7 +399,7 @@ function updateFee() {
   const show = !!z || pending;
   $('feeRow').hidden = !show; $('feeRow').style.display = show ? 'flex' : 'none';
   if (z) $('feeRow').innerHTML = '<span>Envío · ' + esc(z.name) + '</span><span class="price">' + money(z.price) + '</span>';
-  else if (pending) $('feeRow').innerHTML = '<span>Envío</span><span style="font-size:13px;color:var(--mut);text-align:right">' + (mapPoint ? 'fuera de la zona de envío' : 'se calcula al ubicar tu dirección') + '</span>';
+  else if (pending) $('feeRow').innerHTML = '<span>Envío</span><span style="font-size:13px;color:var(--mut);text-align:right">' + (mapPoint ? 'a coordinar por WhatsApp' : 'se calcula al ubicar tu dirección') + '</span>';
   else $('feeRow').innerHTML = '';
   $('cTotal').textContent = money(grand());
 }
@@ -471,7 +471,7 @@ function mapStatus() {
   const m = $('mapMsg'); if (!m) return;
   if (!mapPoint) { m.style.color = ''; m.textContent = 'Tocá el mapa donde recibís el pedido.'; }
   else if (mapZone) { m.style.color = 'var(--g)'; m.textContent = '📍 ' + mapZone.name + ' · envío ' + money(mapZone.price); }
-  else { m.style.color = '#b3261e'; m.textContent = 'Ese punto queda fuera de nuestra zona de envío. Escribinos por WhatsApp y lo vemos.'; }
+  else { m.style.color = '#8a5a00'; m.textContent = '📍 Queda fuera de nuestra zona de envío. Podés pedir igual: el costo del envío lo coordinamos por WhatsApp.'; }
 }
 let addrAuto = true;   // la direccion la completo el mapa (no la escribio el cliente)
 let locating = false, locTimer = null;
@@ -552,10 +552,6 @@ function toggleAddr() {
 }
 function validate() {
   const msgs = [], d = dateEl.value ? localDate(dateEl.value) : null;
-  if (MAP && form.delivery_type.value === 'envio') {
-    if (!mapPoint) msgs.push('Tocá el mapa para marcar dónde recibís el pedido.');
-    else if (!mapZone) msgs.push('Ese punto queda fuera de nuestra zona de envío.');
-  }
   if (d && [0, 6].includes(d.getDay())) msgs.push('Atendemos de lunes a viernes: elegí otro día.');
   if (d && cart.some(l => products[l.pid].tarta) && !TARTA_DAYS.includes(d.getDay())) msgs.push('Las tartas se hacen solo martes y jueves: cambiá el día o quitalas del pedido.');
   // Horarios del mismo día: deshabilitar los que ya pasaron o no llegan con la anticipación mínima
