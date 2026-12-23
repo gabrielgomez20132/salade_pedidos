@@ -33,6 +33,7 @@ class Order extends Model
     {
         return [
             'paid' => 'boolean',
+            'pay_at_shop' => 'boolean',
             'delivery_date' => 'date',
             'delivered_at' => 'datetime',
             'receipt_at' => 'datetime',

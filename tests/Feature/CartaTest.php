@@ -66,6 +66,8 @@ class CartaTest extends TestCase
         $res = $this->post('/pedido', $this->payload([['pid' => $this->id('Ensalada Queen'), 'qty' => 1]]));
         $url = $res->headers->get('Location');
 
+        // el boton de consultas por WhatsApp aparece cuando ya hay forma de pago (aca: pago en el local)
+        Order::firstOrFail()->update(['pay_at_shop' => true]);
         $this->get($url)->assertOk()->assertSee('https://wa.me/5493834123456?text=', false);
         $id = Order::firstOrFail()->id;
         $this->get("/gracias/{$id}")->assertForbidden();
@@ -76,13 +78,53 @@ class CartaTest extends TestCase
         $res = $this->post('/pedido', $this->payload([['pid' => $this->id('Ensalada Queen'), 'qty' => 1]]));
         $html = $this->get($res->headers->get('Location'))->assertOk()->getContent();
 
-        // el agradecimiento aparece una sola vez
+        // el agradecimiento aparece una sola vez y al final
         $this->assertSame(1, substr_count($html, 'Muchas gracias por elegir'));
-        // orden: total -> pago por transferencia -> ultimo paso
+        // orden: total -> pago por transferencia -> mensaje final
         $this->assertTrue(strpos($html, 'Total') < strpos($html, 'Pago por transferencia'));
-        $this->assertTrue(strpos($html, 'Pago por transferencia') < strpos($html, 'Último paso'));
+        $this->assertTrue(strpos($html, 'Pago por transferencia') < strpos($html, 'Muchas gracias por elegir'));
+        // el "Ultimo paso" quedo desactivado
+        $this->assertStringNotContainsString('Último paso', $html);
         // alias con boton para copiar
         $this->assertSame(1, substr_count($html, 'id="copyAlias"'));
+    }
+
+    public function test_consultas_por_whatsapp_solo_con_comprobante_o_pago_en_el_local(): void
+    {
+        $res = $this->post('/pedido', $this->payload([['pid' => $this->id('Ensalada Queen'), 'qty' => 1]]));
+        $url = $res->headers->get('Location');
+        $o = Order::firstOrFail();
+
+        // recien hecho el pedido: todavia no hay consultas, pero si la opcion de pagar en el local
+        $this->get($url)->assertOk()->assertDontSee('Consultanos por WhatsApp')->assertSee('Voy a pagar en el local');
+
+        // elige pagar en el local: queda anotado y aparecen las consultas
+        $this->post(\Illuminate\Support\Facades\URL::signedRoute('gracias.pago', ['order' => $o->id]), ['metodo' => 'local'])->assertRedirect();
+        $this->assertTrue($o->fresh()->pay_at_shop);
+        $page = $this->get($url)->assertOk()->assertSee('pagás en el local', false)->assertSee('Consultanos por WhatsApp')->assertSee('alguna duda sobre tu pedido');
+        $this->assertStringContainsString('consulta%20sobre%20mi%20pedido', $page->getContent());
+
+        // se arrepiente: vuelve a transferencia y las consultas se ocultan
+        $this->post(\Illuminate\Support\Facades\URL::signedRoute('gracias.pago', ['order' => $o->id]), ['metodo' => 'transferencia']);
+        $this->assertFalse($o->fresh()->pay_at_shop);
+        $this->get($url)->assertDontSee('Consultanos por WhatsApp');
+
+        // con comprobante subido tambien aparecen, y ya no ofrece pagar en el local
+        $o->update(['receipt_path' => 'comprobantes/x.jpg']);
+        $this->get($url)->assertSee('Consultanos por WhatsApp')->assertDontSee('Voy a pagar en el local');
+        $this->post(\Illuminate\Support\Facades\URL::signedRoute('gracias.pago', ['order' => $o->id]), ['metodo' => 'local']);
+        $this->assertFalse($o->fresh()->pay_at_shop);   // con comprobante no se puede cambiar a "pago en el local"
+    }
+
+    public function test_pago_en_el_local_es_solo_para_retiro(): void
+    {
+        $res = $this->post('/pedido', $this->payload([['pid' => $this->id('Ensalada Queen'), 'qty' => 1]], ['delivery_type' => 'envio', 'address' => 'Calle 1', 'delivery_zone_id' => \App\Models\DeliveryZone::firstOrFail()->id]));
+        $o = Order::firstOrFail();
+        $this->get($res->headers->get('Location'))->assertOk()->assertDontSee('Voy a pagar en el local');
+        $this->post(\Illuminate\Support\Facades\URL::signedRoute('gracias.pago', ['order' => $o->id]), ['metodo' => 'local']);
+        $this->assertFalse($o->fresh()->pay_at_shop);
+        // un valor inventado se rechaza
+        $this->post(\Illuminate\Support\Facades\URL::signedRoute('gracias.pago', ['order' => $o->id]), ['metodo' => 'xx'])->assertSessionHasErrors('metodo');
     }
 
     public function test_envio_suma_el_costo_de_la_zona_y_lo_define_el_servidor(): void
@@ -108,8 +150,7 @@ class CartaTest extends TestCase
 
         $page = $this->get($res->headers->get('Location'))->assertOk();
         $page->assertSee('Envío')->assertSee('El total ya incluye el costo de envío');
-        // el mensaje de WhatsApp tambien lleva el envio
-        $this->assertStringContainsString('Envío (Casco céntrico): $ 1.800', urldecode($page->getContent()));
+        $page->assertSee('Casco céntrico');
     }
 
     public function test_retiro_ignora_la_zona_y_no_cobra_envio(): void
@@ -286,9 +327,8 @@ class CartaTest extends TestCase
         $this->assertSame($media->id, $o2->delivery_zone_id);
         $this->assertSame($media->price, $o2->delivery_fee);
 
-        // el mensaje de WhatsApp lleva la ubicacion para el cadete
-        $page = $this->get(\Illuminate\Support\Facades\URL::signedRoute('gracias', ['order' => $o2->id]))->assertOk();
-        $this->assertStringContainsString('Ubicación: https://www.google.com/maps', urldecode($page->getContent()));
+        // el panel muestra el link al mapa para el cadete
+        $this->assertStringContainsString('https://www.google.com/maps?q=', $o2->mapUrl());
 
         // retiro: no pide mapa ni guarda coordenadas
         $this->post('/pedido', $this->payload($cart, ['lat' => $c['lat'], 'lng' => $c['lng']]))->assertRedirect();

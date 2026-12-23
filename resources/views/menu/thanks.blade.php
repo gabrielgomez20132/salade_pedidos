@@ -94,8 +94,25 @@ h2{margin:0 0 6px;font-size:20px}
             </label>
             <button class="btn" id="rcpBtn" type="submit" style="width:100%;border:0;cursor:pointer;margin-top:10px" disabled>{{ $order->receipt_path ? 'Subir otro comprobante' : 'Subir comprobante' }}</button>
         </form>
+
+        @if ($order->delivery_type === 'retiro' && ! $order->paid && ! $order->receipt_path)
+            <div style="border-top:1px dashed #dce4d6;margin:16px 0 12px"></div>
+            <form method="POST" action="{{ \Illuminate\Support\Facades\URL::signedRoute('gracias.pago', ['order' => $order->id]) }}">
+                @csrf
+                @if ($order->pay_at_shop)
+                    <div class="alert" style="background:#dff3e6;color:#174f33">💵 Anotado: <strong>pagás en el local</strong> cuando retires tu pedido.</div>
+                    <input type="hidden" name="metodo" value="transferencia">
+                    <button class="btn ghost" type="submit" style="width:100%;cursor:pointer;margin-top:10px;font-family:inherit">Prefiero pagar por transferencia</button>
+                @else
+                    <p style="margin:0 0 10px;color:#5d6b61;font-size:14px">¿Preferís pagar en el local?</p>
+                    <input type="hidden" name="metodo" value="local">
+                    <button class="btn ghost" type="submit" style="width:100%;cursor:pointer;font-family:inherit">💵 Voy a pagar en el local</button>
+                @endif
+            </form>
+        @endif
     </div>
 
+    {{-- "Último paso" (enviar el resumen por WhatsApp para confirmar): desactivado por ahora.
     <div class="card">
         <h2>Último paso</h2>
         <p style="margin:0 0 12px">Enviános el resumen por WhatsApp para dejar el pedido confirmado.</p>
@@ -104,8 +121,25 @@ h2{margin:0 0 6px;font-size:20px}
         @else
             <div class="alert">Tu pedido ya quedó registrado. (El comercio todavía no configuró su número de WhatsApp.)</div>
         @endif
-        <p style="margin:10px 0 0;color:#5d6b61;font-size:14px">¡Muchas gracias por elegir Salade Gourmet!</p>
     </div>
+    --}}
+
+    {{-- Las consultas aparecen cuando ya hay forma de pago: comprobante subido, pagado, o pago en el local --}}
+    @if ($order->receipt_path || $order->paid || $order->pay_at_shop)
+        <div class="card" id="dudas">
+            <h2>¿Tenés alguna duda?</h2>
+            <p style="margin:0 0 12px">Si tenés alguna duda sobre tu pedido, consultanos.</p>
+            @if ($helpUrl)
+                <a class="btn wa" href="{{ $helpUrl }}" target="_blank" rel="noopener">Consultanos por WhatsApp</a>
+            @else
+                <div class="alert">Tu pedido ya quedó registrado. (El comercio todavía no configuró su número de WhatsApp.)</div>
+            @endif
+        </div>
+    @else
+        <p style="margin:14px 4px;color:#5d6b61;font-size:14px;text-align:center">Cuando subas el comprobante o elijas pagar en el local, vas a poder consultarnos por WhatsApp.</p>
+    @endif
+
+    <p style="margin:10px 0 0;color:#5d6b61;font-size:14px;text-align:center">¡Muchas gracias por elegir Salade Gourmet!</p>
 
     <a href="{{ route('menu') }}" style="display:block;text-align:center;color:#174f33;margin:14px 0">Volver a la carta</a>
 </main>

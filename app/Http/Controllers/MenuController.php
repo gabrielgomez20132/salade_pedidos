@@ -221,13 +221,32 @@ class MenuController extends Controller
         }
 
         $number = \App\Models\Setting::shopWhatsapp();
+        $help = "¡Hola Salade Gourmet! Tengo una consulta sobre mi pedido #{$order->id} (a nombre de {$order->customer_name}, ".$order->delivery_date->format('d/m').' '.$order->scheduled_time.' hs): ';
 
         return view('menu.thanks', [
             'order' => $order,
             'mapsUrl' => \App\Models\Setting::shopMapsUrl(),
             'waUrl' => $number ? 'https://wa.me/'.$number.'?text='.rawurlencode($text) : null,
+            'helpUrl' => $number ? 'https://wa.me/'.$number.'?text='.rawurlencode($help) : null,
             'shop' => \App\Models\Setting::shopConfig(),
         ]);
+    }
+
+    /** El cliente elige como paga: por transferencia (comprobante) o en el local al retirar. */
+    public function payMethod(Request $request, Order $order): RedirectResponse
+    {
+        $data = $request->validate(['metodo' => ['required', Rule::in(['local', 'transferencia'])]]);
+
+        if ($data['metodo'] === 'local') {
+            // solo retiro, y si todavia no pago ni mando comprobante
+            if ($order->delivery_type === 'retiro' && ! $order->paid && ! $order->receipt_path) {
+                $order->update(['pay_at_shop' => true]);
+            }
+        } elseif (! $order->paid) {
+            $order->update(['pay_at_shop' => false]);
+        }
+
+        return redirect(URL::signedRoute('gracias', ['order' => $order->id]));
     }
 
     /** El cliente sube la captura de su transferencia (queda privada, solo la ve el panel). */

@@ -385,7 +385,7 @@ class PedidosTest extends TestCase
         config(['salade.whatsapp' => '']);
         $order = \App\Models\Order::create([
             'customer_name' => 'Laura', 'delivery_type' => 'retiro', 'scheduled_time' => '13:00',
-            'delivery_date' => now()->toDateString(), 'source' => 'web',
+            'delivery_date' => now()->toDateString(), 'source' => 'web', 'pay_at_shop' => true,
         ]);
         $order->items()->create(['name' => 'Wrap Pollo', 'quantity' => 1, 'unit_price' => 7000]);
         $gracias = \Illuminate\Support\Facades\URL::signedRoute('gracias', ['order' => $order->id]);
@@ -623,5 +623,14 @@ class PedidosTest extends TestCase
         foreach ($zones as $id => $row) { unset($zones[$id]['radius_m']); }
         $this->post(route('settings.zones'), ['zones' => $zones, 'map_enabled' => '1'])->assertSessionHas('warn');
         $this->assertFalse(\App\Models\Setting::deliveryMap()['enabled']);
+    }
+
+    public function test_panel_marca_paga_en_el_local(): void
+    {
+        $this->login();
+        $o = Order::create(['customer_name' => 'Rita', 'delivery_type' => 'retiro', 'delivery_date' => today()->toDateString(), 'source' => 'web', 'status' => 'nuevo', 'pay_at_shop' => true]);
+        $this->get('/panel')->assertOk()->assertSee('Paga en el local')->assertDontSee('Falta comprobante');
+        $o->update(['paid' => true]);
+        $this->get('/panel')->assertSee('Pagado')->assertDontSee('Paga en el local');
     }
 }
