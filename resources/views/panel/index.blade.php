@@ -277,7 +277,12 @@
     function esc(t) { const d = document.createElement('div'); d.textContent = t; return d.innerHTML; }
     function alertBox(html, id) {
         const b = document.createElement('div'); b.className = 'alertbar'; b.innerHTML = html + '<button type="button" class="x">Entendido</button>';
-        b.querySelector('.x').onclick = () => { b.remove(); stopFlash(); };
+        // se cierra solo a los 20 segundos (o antes, con "Entendido"); si el mouse esta encima, espera
+        let timer = null, closed = false;
+        const close = () => { if (closed) return; closed = true; clearTimeout(timer); b.style.transition = 'opacity .4s'; b.style.opacity = '0'; setTimeout(() => { b.remove(); stopFlash(); }, 400); };
+        const arm = () => { clearTimeout(timer); timer = setTimeout(close, 20000); };
+        b.querySelector('.x').onclick = close;
+        b.addEventListener('mouseenter', () => clearTimeout(timer)); b.addEventListener('mouseleave', arm); arm();
         alerts.appendChild(b); window.scrollTo({top: 0, behavior: 'smooth'});
         if (!flash) { let on = false; flash = setInterval(() => { document.title = (on = !on) ? '🔔 ¡Novedad! — Pedidos' : baseTitle; }, 900); }
         if (id) b.querySelector('.go')?.addEventListener('click', e => { e.preventDefault(); document.getElementById('o' + id)?.scrollIntoView({behavior: 'smooth', block: 'center'}); b.querySelector('.x').click(); });
