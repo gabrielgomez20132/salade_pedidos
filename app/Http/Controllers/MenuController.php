@@ -232,14 +232,14 @@ class MenuController extends Controller
         ]);
     }
 
-    /** El cliente elige como paga: por transferencia (comprobante) o en el local al retirar. */
+    /** El cliente elige como paga: por transferencia (comprobante) o en efectivo (en el local al retirar / al recibir el envio). */
     public function payMethod(Request $request, Order $order): RedirectResponse
     {
         $data = $request->validate(['metodo' => ['required', Rule::in(['local', 'transferencia'])]]);
 
         if ($data['metodo'] === 'local') {
-            // solo retiro, y si todavia no pago ni mando comprobante
-            if ($order->delivery_type === 'retiro' && ! $order->paid && ! $order->receipt_path) {
+            // retiro (paga en el local) o envio (paga al recibir), si todavia no pago ni mando comprobante
+            if (! $order->paid && ! $order->receipt_path) {
                 $order->update(['pay_at_shop' => true]);
             }
         } elseif (! $order->paid) {

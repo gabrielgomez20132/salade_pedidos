@@ -21,7 +21,7 @@
         @if ($order->delivery_type === 'envio') <span class="badge blue">🛵 Envío</span>
         @elseif ($order->delivery_type === 'retiro') <span class="badge blue">🛍️ Retiro</span> @endif
         @if ($order->paid) <span class="badge ok">💲 Pagado</span>
-        @elseif (! $order->receipt_path && $order->pay_at_shop) <span class="badge" style="background:#e2edf7;color:#1f4d7a">💵 Paga en el local</span>
+        @elseif (! $order->receipt_path && $order->pay_at_shop) <span class="badge" style="background:#e2edf7;color:#1f4d7a">{{ $order->delivery_type === 'envio' ? '💵 Paga al recibir' : '💵 Paga en el local' }}</span>
         @elseif (! $order->receipt_path)
             @if ($order->source === 'web') <span class="badge" style="background:#fde2e0;color:#9b1c13">Falta comprobante</span>
             @else <span class="badge warn">Sin pago</span> @endif

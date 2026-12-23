@@ -31,6 +31,7 @@ h2{margin:0 0 6px;font-size:20px}
 .loc .url{display:block;margin:4px 0 10px;padding:8px 10px;background:#f4f6ef;border:1px dashed #cdd8c7;border-radius:8px;font-size:13px;color:#174f33;word-break:break-all;user-select:all}
 .loc .acts{display:flex;gap:8px;flex-wrap:wrap}
 .loc .acts .btn{flex:1;min-width:130px;padding:10px 12px;font-size:15px;border:0;cursor:pointer;font-family:inherit}
+.paysel{display:flex;gap:8px;margin-top:6px}.paysel form{flex:1}.paysel button{width:100%;height:100%;padding:12px 8px;border:2px solid #dce4d6;border-radius:12px;background:#fff;color:#1d2b22;font:600 15px system-ui,sans-serif;cursor:pointer}.paysel button.on{border-color:#1f6b43;background:#e3f3e9;color:#174f33}
 .btn.ghost{background:#fff;color:#174f33;border:1.5px solid #1f6b43!important}
 </style>
 </head>
@@ -71,44 +72,51 @@ h2{margin:0 0 6px;font-size:20px}
         @if ($order->delivery_type === 'envio' && $order->delivery_fee > 0)<p style="font-size:13px;color:#5d6b61;margin:8px 0 0">El total ya incluye el costo de envío.</p>@endif
     </div>
 
+    @php $canChoose = ! $order->paid && ! $order->receipt_path; $envio = $order->delivery_type === 'envio'; @endphp
     <div class="card">
-        <h2>Pago por transferencia</h2>
-        <p style="margin:0">Alias: <strong id="aliasTxt">{{ $shop['alias'] }}</strong>
-            <button type="button" id="copyAlias" data-alias="{{ $shop['alias'] }}" style="margin-left:8px;border:1.5px solid #1f8a4c;background:#fff;color:#14532d;border-radius:99px;padding:4px 12px;font:600 13px system-ui,sans-serif;cursor:pointer">📋 Copiar alias</button><br>Titular: {{ $shop['titular'] }}</p>
-        <p style="margin:10px 0 12px;color:#5d6b61;font-size:14px">Después de transferir, subí acá la captura del comprobante.</p>
-
-        @if (session('receipt_ok') || $order->receipt_path)
-            <div class="alert" style="background:#dff3e6;color:#174f33">✔ Recibimos tu comprobante. Lo vamos a verificar. Si te equivocaste de archivo, podés subir otro.</div>
-        @endif
-        @if ($errors->any())
-            <div class="alert" style="background:#fde2e0;color:#8a1f17;margin-bottom:10px">{{ $errors->first() }}</div>
-        @endif
-
-        <form method="POST" enctype="multipart/form-data" action="{{ \Illuminate\Support\Facades\URL::signedRoute('gracias.comprobante', ['order' => $order->id]) }}" style="margin-top:10px">
-            @csrf
-            <label class="drop" id="drop">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg>
-                <strong class="fn" id="dropTxt">Tocá para elegir la captura</strong>
-                <small id="dropSub">Foto o captura del comprobante · JPG, PNG o PDF · hasta 8 MB</small>
-                <input type="file" name="comprobante" id="rcpFile" accept="image/*,application/pdf" required class="vh">
-            </label>
-            <button class="btn" id="rcpBtn" type="submit" style="width:100%;border:0;cursor:pointer;margin-top:10px" disabled>{{ $order->receipt_path ? 'Subir otro comprobante' : 'Subir comprobante' }}</button>
-        </form>
-
-        @if ($order->delivery_type === 'retiro' && ! $order->paid && ! $order->receipt_path)
-            <div style="border-top:1px dashed #dce4d6;margin:16px 0 12px"></div>
-            <form method="POST" action="{{ \Illuminate\Support\Facades\URL::signedRoute('gracias.pago', ['order' => $order->id]) }}">
-                @csrf
-                @if ($order->pay_at_shop)
-                    <div class="alert" style="background:#dff3e6;color:#174f33">💵 Anotado: <strong>pagás en el local</strong> cuando retires tu pedido.</div>
+        @if ($canChoose)
+            <h2>¿Cómo vas a pagar?</h2>
+            <div class="paysel">
+                <form method="POST" action="{{ \Illuminate\Support\Facades\URL::signedRoute('gracias.pago', ['order' => $order->id]) }}">@csrf
                     <input type="hidden" name="metodo" value="transferencia">
-                    <button class="btn ghost" type="submit" style="width:100%;cursor:pointer;margin-top:10px;font-family:inherit">Prefiero pagar por transferencia</button>
-                @else
-                    <p style="margin:0 0 10px;color:#5d6b61;font-size:14px">¿Preferís pagar en el local?</p>
+                    <button type="submit" class="{{ $order->pay_at_shop ? '' : 'on' }}">💳 Pago por transferencia</button>
+                </form>
+                <form method="POST" action="{{ \Illuminate\Support\Facades\URL::signedRoute('gracias.pago', ['order' => $order->id]) }}">@csrf
                     <input type="hidden" name="metodo" value="local">
-                    <button class="btn ghost" type="submit" style="width:100%;cursor:pointer;font-family:inherit">💵 Voy a pagar en el local</button>
-                @endif
+                    <button type="submit" class="{{ $order->pay_at_shop ? 'on' : '' }}">{{ $envio ? '💵 Pago al recibir el pedido' : '💵 Voy a pagar en el local' }}</button>
+                </form>
+            </div>
+        @else
+            <h2>Pago por transferencia</h2>
+        @endif
+
+        @if ($canChoose && $order->pay_at_shop)
+            <div class="alert" style="background:#dff3e6;color:#174f33;margin-top:12px">@if ($envio)💵 Anotado: <strong>pagás al recibir</strong> tu pedido (el total ya incluye el envío). No hace falta subir comprobante.@else💵 Anotado: <strong>pagás en el local</strong> cuando retires tu pedido. No hace falta subir comprobante.@endif</div>
+        @else
+            <div style="{{ $canChoose ? 'margin-top:12px' : '' }}">
+        <p style="margin:0">Alias: <strong id="aliasTxt">{{ $shop['alias'] }}</strong>
+                <button type="button" id="copyAlias" data-alias="{{ $shop['alias'] }}" style="margin-left:8px;border:1.5px solid #1f8a4c;background:#fff;color:#14532d;border-radius:99px;padding:4px 12px;font:600 13px system-ui,sans-serif;cursor:pointer">📋 Copiar alias</button><br>Titular: {{ $shop['titular'] }}</p>
+            <p style="margin:10px 0 12px;color:#5d6b61;font-size:14px">Después de transferir, subí acá la captura del comprobante.</p>
+    
+            @if (session('receipt_ok') || $order->receipt_path)
+                <div class="alert" style="background:#dff3e6;color:#174f33">✔ Recibimos tu comprobante. Lo vamos a verificar. Si te equivocaste de archivo, podés subir otro.</div>
+            @endif
+            @if ($errors->any())
+                <div class="alert" style="background:#fde2e0;color:#8a1f17;margin-bottom:10px">{{ $errors->first() }}</div>
+            @endif
+    
+            <form method="POST" enctype="multipart/form-data" action="{{ \Illuminate\Support\Facades\URL::signedRoute('gracias.comprobante', ['order' => $order->id]) }}" style="margin-top:10px">
+                @csrf
+                <label class="drop" id="drop">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg>
+                    <strong class="fn" id="dropTxt">Tocá para elegir la captura</strong>
+                    <small id="dropSub">Foto o captura del comprobante · JPG, PNG o PDF · hasta 8 MB</small>
+                    <input type="file" name="comprobante" id="rcpFile" accept="image/*,application/pdf" required class="vh">
+                </label>
+                <button class="btn" id="rcpBtn" type="submit" style="width:100%;border:0;cursor:pointer;margin-top:10px" disabled>{{ $order->receipt_path ? 'Subir otro comprobante' : 'Subir comprobante' }}</button>
             </form>
+    
+            </div>
         @endif
     </div>
 

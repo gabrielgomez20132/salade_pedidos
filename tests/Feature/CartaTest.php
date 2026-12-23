@@ -96,7 +96,7 @@ class CartaTest extends TestCase
         $o = Order::firstOrFail();
 
         // recien hecho el pedido: todavia no hay consultas, pero si la opcion de pagar en el local
-        $this->get($url)->assertOk()->assertDontSee('Consultanos por WhatsApp')->assertSee('Voy a pagar en el local');
+        $this->get($url)->assertOk()->assertDontSee('Consultanos por WhatsApp')->assertSee('¿Cómo vas a pagar?')->assertSee('Pago por transferencia')->assertSee('Voy a pagar en el local');
 
         // elige pagar en el local: queda anotado y aparecen las consultas
         $this->post(\Illuminate\Support\Facades\URL::signedRoute('gracias.pago', ['order' => $o->id]), ['metodo' => 'local'])->assertRedirect();
@@ -116,13 +116,18 @@ class CartaTest extends TestCase
         $this->assertFalse($o->fresh()->pay_at_shop);   // con comprobante no se puede cambiar a "pago en el local"
     }
 
-    public function test_pago_en_el_local_es_solo_para_retiro(): void
+    public function test_pago_al_recibir_tambien_para_envio(): void
     {
         $res = $this->post('/pedido', $this->payload([['pid' => $this->id('Ensalada Queen'), 'qty' => 1]], ['delivery_type' => 'envio', 'address' => 'Calle 1', 'delivery_zone_id' => \App\Models\DeliveryZone::firstOrFail()->id]));
         $o = Order::firstOrFail();
-        $this->get($res->headers->get('Location'))->assertOk()->assertDontSee('Voy a pagar en el local');
-        $this->post(\Illuminate\Support\Facades\URL::signedRoute('gracias.pago', ['order' => $o->id]), ['metodo' => 'local']);
-        $this->assertFalse($o->fresh()->pay_at_shop);
+        $url = $res->headers->get('Location');
+
+        // con envio tambien se elige: transferencia o pagar al recibir
+        $this->get($url)->assertOk()->assertSee('¿Cómo vas a pagar?')->assertSee('Pago por transferencia')->assertSee('Pago al recibir el pedido')->assertDontSee('Voy a pagar en el local');
+        $this->post(\Illuminate\Support\Facades\URL::signedRoute('gracias.pago', ['order' => $o->id]), ['metodo' => 'local'])->assertRedirect();
+        $this->assertTrue($o->fresh()->pay_at_shop);
+        $this->get($url)->assertSee('pagás al recibir', false)->assertSee('Consultanos por WhatsApp');
+
         // un valor inventado se rechaza
         $this->post(\Illuminate\Support\Facades\URL::signedRoute('gracias.pago', ['order' => $o->id]), ['metodo' => 'xx'])->assertSessionHasErrors('metodo');
     }

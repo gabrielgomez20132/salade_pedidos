@@ -630,7 +630,9 @@ class PedidosTest extends TestCase
         $this->login();
         $o = Order::create(['customer_name' => 'Rita', 'delivery_type' => 'retiro', 'delivery_date' => today()->toDateString(), 'source' => 'web', 'status' => 'nuevo', 'pay_at_shop' => true]);
         $this->get('/panel')->assertOk()->assertSee('Paga en el local')->assertDontSee('Falta comprobante');
+        $o->update(['delivery_type' => 'envio']);
+        $this->get('/panel')->assertSee('Paga al recibir');
         $o->update(['paid' => true]);
-        $this->get('/panel')->assertSee('Pagado')->assertDontSee('Paga en el local');
+        $this->get('/panel')->assertSee('Pagado')->assertDontSee('Paga al recibir')->assertDontSee('Paga en el local');
     }
 }
