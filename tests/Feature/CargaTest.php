@@ -24,11 +24,13 @@ class CargaTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const N = 100;
+    /** Cantidad de pedidos. Por defecto 100; para otra cantidad: set CARGA_N=300 (Windows) o CARGA_N=300 php artisan test ... */
+    private int $n = 100;
 
     protected function setUp(): void
     {
         parent::setUp();
+        $this->n = max(20, (int) (getenv('CARGA_N') ?: 100));
         $this->seed(ProductSeeder::class);
         config(['salade.whatsapp' => '5493834123456']);
     }
@@ -95,7 +97,7 @@ class CargaTest extends TestCase
         $dia = Carbon::now()->next(Carbon::WEDNESDAY)->toDateString();
         $esperado = 0;
 
-        for ($i = 1; $i <= self::N; $i++) {
+        for ($i = 1; $i <= $this->n; $i++) {
             $cart = [];
             $suma = 0;
             foreach ([0, 1] as $k) {
@@ -118,12 +120,12 @@ class CargaTest extends TestCase
             $esperado += $suma + ($envio ? $zona->price : 0);
         }
 
-        $this->assertSame(self::N, Order::count(), 'Se perdieron pedidos');
-        $this->assertSame(self::N, Order::distinct('id')->count('id'));
+        $this->assertSame($this->n, Order::count(), 'Se perdieron pedidos');
+        $this->assertSame($this->n, Order::distinct('id')->count('id'));
         $orders = Order::with('items')->get();
         $this->assertSame($esperado, (int) $orders->sum(fn ($o) => $o->total()), 'Los totales no coinciden');
         $this->assertTrue($orders->every(fn ($o) => $o->items->count() === 2 && $o->total() > 0), 'Hay pedidos sin items o sin total');
-        $this->assertSame(intdiv(self::N, 2), $orders->where('delivery_type', 'envio')->count());
+        $this->assertSame(intdiv($this->n, 2), $orders->where('delivery_type', 'envio')->count());
     }
 
     public function test_el_panel_no_hace_mas_consultas_por_cada_pedido_nuevo(): void
@@ -148,43 +150,47 @@ class CargaTest extends TestCase
         }
         $pocos = array_map(fn ($u) => $this->queries($u), $rutas);
 
-        $this->makeOrders(40, 'nuevo', 21);
-        $this->makeOrders(30, 'preparando', 61);
-        $this->makeOrders(30, 'entregado', 91);   // ahora son 120 pedidos
+        $a = intdiv($this->n * 40, 100);
+        $b = intdiv($this->n * 30, 100);
+        $c = $this->n - $a - $b;
+        $this->makeOrders($a, 'nuevo', 21);
+        $this->makeOrders($b, 'preparando', 21 + $a);
+        $this->makeOrders($c, 'entregado', 21 + $a + $b);   // ahora son n + 20 pedidos
+        $total = $this->n + 20;
         $muchos = [];
         foreach ($rutas as $nombre => $url) {
             $t = microtime(true);
             $muchos[$nombre] = $this->queries($url);
             $seg = microtime(true) - $t;
-            $this->assertLessThan(5.0, $seg, "«{$nombre}» tardó demasiado con 120 pedidos (".round($seg, 2).' s)');
+            $this->assertLessThan(5.0, $seg, "«{$nombre}» tardó demasiado con {$total} pedidos (".round($seg, 2).' s)');
         }
 
         foreach (array_keys($rutas) as $i => $nombre) {
             $this->assertLessThanOrEqual(
                 array_values($pocos)[$i] + 3,
                 $muchos[$nombre],
-                "«{$nombre}» hace más consultas cuanto más pedidos hay (".array_values($pocos)[$i].' con 20 pedidos, '.$muchos[$nombre].' con 120)'
+                "«{$nombre}» hace más consultas cuanto más pedidos hay (".array_values($pocos)[$i].' con 20 pedidos, '.$muchos[$nombre]." con {$total})"
             );
         }
 
         // y el panel muestra a los clientes de principio y de fin de la lista
-        $this->logged()->get(route('panel'))->assertOk()->assertSee('Cliente 001')->assertSee('Cliente 060');
+        $this->logged()->get(route('panel'))->assertOk()->assertSee('Cliente 001')->assertSee('Cliente 021');
     }
 
     public function test_cierre_de_caja_con_100_pedidos_suma_bien_y_se_puede_repetir(): void
     {
-        $esperado = $this->makeOrders(self::N, 'entregado');
+        $esperado = $this->makeOrders($this->n, 'entregado');
         $this->makeOrders(10, 'nuevo', 200);   // estos siguen abiertos: no entran en la caja
 
         $this->logged()->post(route('closing.store'), ['fecha' => today()->toDateString()])->assertRedirect()->assertSessionHasNoErrors();
 
         $c = CashClosing::firstOrFail();
-        $this->assertSame(self::N, $c->orders_count);
+        $this->assertSame($this->n, $c->orders_count);
         $this->assertSame($esperado, (int) $c->total, 'El cierre no suma lo mismo que los pedidos');
         $this->assertSame(10, $c->open_count);
         $this->assertSame(1, $c->times_closed);
         $this->assertGreaterThan(0, $c->items()->count());
-        $this->assertSame(self::N, count($c->detail));
+        $this->assertSame($this->n, count($c->detail));
 
         // cerrar de nuevo reemplaza el cierre (no duplica)
         $this->logged()->post(route('closing.store'), ['fecha' => today()->toDateString()])->assertRedirect();
@@ -197,17 +203,17 @@ class CargaTest extends TestCase
 
     public function test_100_tickets_de_cocina_se_imprimen_una_sola_vez_cada_uno(): void
     {
-        $this->makeOrders(self::N, 'nuevo');
+        $this->makeOrders($this->n, 'nuevo');
         $this->assertSame(0, Order::where('status', 'preparando')->count());
 
         // el personal los pasa a cocina uno por uno
         foreach (Order::orderBy('id')->get() as $o) {
             $this->logged()->post(route('orders.status', $o), ['status' => 'preparando'])->assertRedirect();
         }
-        $this->assertSame(self::N, Order::where('status', 'preparando')->whereNull('kitchen_printed_at')->count());
+        $this->assertSame($this->n, Order::where('status', 'preparando')->whereNull('kitchen_printed_at')->count());
 
         $pend = $this->logged()->get(route('kitchen.tickets.pending'))->assertOk()->json('ids');
-        $this->assertCount(self::N, $pend);
+        $this->assertCount($this->n, $pend);
 
         // dos pantallas abiertas intentan imprimir cada ticket: solo una lo consigue
         $impresos = 0;
@@ -218,7 +224,7 @@ class CargaTest extends TestCase
             $this->assertFalse($b, "El ticket #$id se imprimiria dos veces");
             $impresos++;
         }
-        $this->assertSame(self::N, $impresos);
+        $this->assertSame($this->n, $impresos);
         $this->assertCount(0, $this->logged()->get(route('kitchen.tickets.pending'))->json('ids'));
 
         // si un pedido vuelve a cocina, su ticket se vuelve a imprimir
@@ -233,14 +239,14 @@ class CargaTest extends TestCase
 
     public function test_pasar_100_pedidos_por_todo_el_flujo_no_pierde_ninguno(): void
     {
-        $this->makeOrders(self::N, 'nuevo');
+        $this->makeOrders($this->n, 'nuevo');
         foreach (['preparando', 'listo', 'entregado'] as $estado) {
             foreach (Order::orderBy('id')->get() as $o) {
                 $this->logged()->post(route('orders.status', $o), ['status' => $estado])->assertRedirect();
             }
-            $this->assertSame(self::N, Order::where('status', $estado)->count(), "Se perdieron pedidos al pasar a «{$estado}»");
+            $this->assertSame($this->n, Order::where('status', $estado)->count(), "Se perdieron pedidos al pasar a «{$estado}»");
         }
-        $this->assertSame(self::N, Order::whereNotNull('delivered_at')->count());
+        $this->assertSame($this->n, Order::whereNotNull('delivered_at')->count());
         $this->logged()->get(route('panel'))->assertOk();
         $this->logged()->get(route('sales'))->assertOk();
     }
