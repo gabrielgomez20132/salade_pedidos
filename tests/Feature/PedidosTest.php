@@ -650,6 +650,29 @@ class PedidosTest extends TestCase
         $this->assertFalse(\App\Models\Setting::deliveryMap()['enabled']);
     }
 
+    public function test_ventas_muestra_el_total_de_retiro_y_envio_y_de_cada_canal(): void
+    {
+        $venta = function (?string $tipo, string $canal, int $precio, int $envio = 0) {
+            $o = Order::create(['customer_name' => 'X', 'delivery_type' => $tipo, 'delivery_date' => today()->toDateString(),
+                'source' => $canal, 'status' => 'entregado', 'delivery_fee' => $envio]);
+            $o->items()->create(['name' => 'Ensalada Queen', 'quantity' => 1, 'unit_price' => $precio]);
+        };
+        $venta('retiro', 'web', 10000);
+        $venta('envio', 'web', 7000, 2000);
+        $venta('envio', 'manual', 5000);
+
+        // retiro 1 + envio 2 = 3 pedidos y $ 24.000; carta 2 + a mano 1 = los mismos 3
+        $fila = '<tr class="vtotal"><td>Total</td><td>3</td><td>$ 24.000</td><td>$ 8.000</td></tr>';
+        $html = $this->withSession(['panel_ok' => true])->get(route('sales'))->assertOk()
+            ->assertSeeInOrder(['Cómo se entregó', 'Retiro por el local', 'Envío a domicilio', 'Por dónde entró', 'Desde la carta web'])
+            ->assertDontSee('Sin definir')->getContent();
+        $this->assertSame(2, substr_count($html, $fila));
+
+        // un pedido sin tipo elegido no queda afuera del total
+        $venta(null, 'manual', 1000);
+        $this->get(route('sales'))->assertSee('Sin definir')->assertSee('<tr class="vtotal"><td>Total</td><td>4</td><td>$ 25.000</td>', false);
+    }
+
     public function test_panel_marca_paga_en_el_local(): void
     {
         $this->login();

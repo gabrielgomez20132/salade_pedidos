@@ -865,6 +865,8 @@ class PanelController extends Controller
             'envio' => $group($sold->where('delivery_type', 'envio')),
             'web' => $group($sold->where('source', 'web')),
             'manual' => $group($sold->where('source', '!=', 'web')),
+            'sin_tipo' => $group($sold->whereNotIn('delivery_type', ['retiro', 'envio'])),   // cargados a mano sin elegir retiro/envio
+            'todos' => $group($sold),
         ];
 
         // --- categorías (ensaladas, tartas, bebidas…)

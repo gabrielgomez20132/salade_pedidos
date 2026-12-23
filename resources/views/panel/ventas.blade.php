@@ -44,6 +44,8 @@ h2.vt{font:700 22px/1.2 'Nunito',sans-serif;color:var(--gd);margin:26px 0 10px}
 .vtable th:first-child,.vtable td:first-child{text-align:left}
 .vtable th{background:#eef3ec;color:var(--gd);font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;font-weight:700}
 .vtable tbody tr:hover td{background:#f8faf6}
+.vtable .vgroup td,.vtable tbody .vgroup:hover td{background:#f8faf6;color:var(--mut);font-size:12.5px;font-weight:600;padding-top:8px;padding-bottom:8px}
+.vtable .vtotal td,.vtable tbody .vtotal:hover td{background:#e3efe5;color:var(--gd);font-weight:700;border-top:2px solid #b9d3bf}
 .bar{height:7px;background:#e6efe6;border-radius:99px;margin-top:6px;min-width:90px;overflow:hidden}
 .bar i{display:block;height:100%;background:linear-gradient(90deg,#2f855a,#48b07b);border-radius:99px}
 .bar.o i{background:linear-gradient(90deg,#d69e2e,#ecc05a)}
@@ -217,8 +219,17 @@ h2.vt{font:700 22px/1.2 'Nunito',sans-serif;color:var(--gd);margin:26px 0 10px}
             <table class="vtable">
                 <thead><tr><th>Tipo</th><th>Pedidos</th><th>Vendido</th><th>Ticket prom.</th></tr></thead>
                 <tbody>
-                @foreach (['retiro' => '🛍️ Retiro por el local', 'envio' => '🛵 Envío a domicilio', 'web' => '📱 Desde la carta web', 'manual' => '✍️ Cargado a mano / WhatsApp'] as $k => $label)
-                    <tr><td>{{ $label }}</td><td>{{ $channels[$k]['orders'] }}</td><td><strong>{{ $m($channels[$k]['total']) }}</strong></td><td>{{ $m($channels[$k]['avg']) }}</td></tr>
+                {{-- son dos formas de contar los MISMOS pedidos: cada grupo tiene su total (sumar todo junto daria el doble) --}}
+                @foreach ([
+                    'Cómo se entregó' => ['retiro' => '🛍️ Retiro por el local', 'envio' => '🛵 Envío a domicilio', 'sin_tipo' => '❔ Sin definir'],
+                    'Por dónde entró' => ['web' => '📱 Desde la carta web', 'manual' => '✍️ Cargado a mano / WhatsApp'],
+                ] as $grupo => $filas)
+                    <tr class="vgroup"><td colspan="4">{{ $grupo }}</td></tr>
+                    @foreach ($filas as $k => $label)
+                        @continue($k === 'sin_tipo' && ! $channels[$k]['orders'])
+                        <tr><td>{{ $label }}</td><td>{{ $channels[$k]['orders'] }}</td><td><strong>{{ $m($channels[$k]['total']) }}</strong></td><td>{{ $m($channels[$k]['avg']) }}</td></tr>
+                    @endforeach
+                    <tr class="vtotal"><td>Total</td><td>{{ $channels['todos']['orders'] }}</td><td>{{ $m($channels['todos']['total']) }}</td><td>{{ $m($channels['todos']['avg']) }}</td></tr>
                 @endforeach
                 </tbody>
             </table>
