@@ -114,7 +114,7 @@
             var zones=@json($allZones->where('active', true)->filter(fn ($z) => $z->radius_m)->map(fn ($z) => ['n' => $z->name, 'r' => (int) $z->radius_m])->values());
             var m=L.map('cfgMap').setView([lat,lng],14);
             L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(m);
-            var icon=L.divIcon({className:'',iconSize:[0,0],html:'<div style="font-size:32px;line-height:32px;transform:translate(-50%,-100%)">📍</div>'});
+            var icon=L.divIcon({className:'',iconSize:[0,0],html:'<div style="width:40px;text-align:center;font-size:32px;line-height:32px;transform:translate(-50%,-100%)">📍</div>'});
             var pin=L.marker([lat,lng],{icon:icon,draggable:true}).addTo(m), rings=[];
             function draw(){rings.forEach(function(c){m.removeLayer(c)});rings=zones.map(function(z){return L.circle(pin.getLatLng(),{radius:z.r,color:'#1f6b43',weight:1.5,fillOpacity:.03}).bindTooltip(z.n).addTo(m)});
                 document.getElementById('cfgLat').value=pin.getLatLng().lat.toFixed(6);document.getElementById('cfgLng').value=pin.getLatLng().lng.toFixed(6);

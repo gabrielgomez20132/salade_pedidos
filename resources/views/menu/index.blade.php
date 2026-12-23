@@ -521,7 +521,7 @@ async function reverseGeocode(lat, lng) {
 function setPin(lat, lng, geocode) {
   mapPoint = { lat, lng }; mapZone = zoneFor(lat, lng);
   $('mapLat').value = lat.toFixed(7); $('mapLng').value = lng.toFixed(7);
-  const icon = L.divIcon({ className: '', iconSize: [0, 0], html: '<div style="font-size:32px;line-height:32px;transform:translate(-50%,-100%)">📍</div>' });
+  const icon = L.divIcon({ className: '', iconSize: [0, 0], html: '<div style="width:40px;text-align:center;font-size:32px;line-height:32px;transform:translate(-50%,-100%)">📍</div>' });
   if (pinMarker) pinMarker.setLatLng([lat, lng]);
   else { pinMarker = L.marker([lat, lng], { icon, draggable: true }).addTo(leafletMap); pinMarker.on('dragend', () => { const p = pinMarker.getLatLng(); setPin(p.lat, p.lng, true); }); }
   mapStatus(); validate();
