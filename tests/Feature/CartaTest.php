@@ -378,7 +378,8 @@ class CartaTest extends TestCase
 
         // panel: la tarjeta lo marca como pendiente de acordar
         $panel = $this->withSession(['panel_ok' => true]);
-        $panel->get(route('panel'))->assertOk()->assertSee('Envío a coordinar')->assertSee('Falta acordar el costo del envío');
+        $dia = ['fecha' => $o->delivery_date->toDateString()];
+        $panel->get(route('panel', $dia))->assertOk()->assertSee('Envío a coordinar')->assertSee('Falta acordar el costo del envío');
 
         // al cargar el costo desde el panel se suma al total y deja de estar pendiente
         $panel->put(route('orders.update', $o), ['customer_name' => $o->customer_name, 'delivery_type' => 'envio', 'address' => $o->address, 'delivery_fee' => 3500])->assertRedirect();
@@ -386,7 +387,7 @@ class CartaTest extends TestCase
         $this->assertFalse($o->fee_pending);
         $this->assertSame(3500, $o->delivery_fee);
         $this->assertSame($o->itemsTotal() + 3500, $o->total());
-        $panel->get(route('panel'))->assertDontSee('Falta acordar el costo del envío');
+        $panel->get(route('panel', $dia))->assertOk()->assertDontSee('Falta acordar el costo del envío');
     }
 
     public function test_mapa_sin_zonas_con_radio_queda_apagado(): void
