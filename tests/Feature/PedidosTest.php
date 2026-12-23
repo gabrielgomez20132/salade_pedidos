@@ -253,13 +253,13 @@ class PedidosTest extends TestCase
     {
         $panel = $this->withSession(['panel_ok' => true]);
         $nuevo = fn (array $over) => \App\Models\Order::create($over + [
-            'customer_name' => 'Marta', 'delivery_type' => 'envio', 'address' => 'Rivadavia 335', 'scheduled_time' => '13:00',
+            'customer_name' => 'Marta', 'phone' => '3834999888', 'delivery_type' => 'envio', 'address' => 'Rivadavia 335', 'scheduled_time' => '13:00',
             'delivery_date' => now()->toDateString(), 'status' => 'preparando', 'notes' => 'Casa de rejas',
         ]);
 
         // envio con barrio: abajo de todo, direccion y al lado el barrio
         $panel->get(route('kitchen.tickets.show', $nuevo(['neighborhood' => 'Centro'])))->assertOk()
-            ->assertSeeInOrder(['NOTA: Casa de rejas', 'ENVÍO A: Rivadavia 335 · Barrio Centro', 'Impreso']);
+            ->assertSeeInOrder(['NOTA: Casa de rejas', 'ENVÍO A: Rivadavia 335 · Barrio Centro', 'Tel: 3834999888', 'Impreso']);
         // si el cliente ya escribio la palabra "Barrio", no se repite
         $panel->get(route('kitchen.tickets.show', $nuevo(['neighborhood' => 'Barrio Norte'])))->assertOk()
             ->assertSee('ENVÍO A: Rivadavia 335 · Barrio Norte')->assertDontSee('Barrio Barrio');
@@ -268,7 +268,10 @@ class PedidosTest extends TestCase
             ->assertSee('ENVÍO A: Rivadavia 335')->assertDontSee('· Barrio');
         // retiro: no sale
         $panel->get(route('kitchen.tickets.show', $nuevo(['delivery_type' => 'retiro', 'address' => null])))->assertOk()
-            ->assertDontSee('ENVÍO A:');
+            ->assertDontSee('ENVÍO A:')->assertDontSee('Tel:');
+        // envio sin telefono cargado: no queda un "Tel:" vacio
+        $panel->get(route('kitchen.tickets.show', $nuevo(['phone' => null])))->assertOk()
+            ->assertSee('ENVÍO A: Rivadavia 335')->assertDontSee('Tel:');
     }
 
     public function test_ticket_de_cocina_se_imprime_una_vez_y_vuelve_a_imprimirse_al_reentrar(): void
@@ -299,7 +302,7 @@ class PedidosTest extends TestCase
         $panel->get(route('kitchen.tickets.pending'))->assertExactJson(['ids' => []]);
         $this->assertNotNull($o->fresh()->kitchen_printed_at);
 
-        // el ticket: platos y notas, sin precios ni telefono
+        // el ticket (retiro): platos y notas, sin precios ni telefono
         $panel->get(route('kitchen.tickets.show', $o))->assertOk()
             ->assertSee('COCINA')->assertSee('2× Ensalada Queen')->assertSee('sin huevo')->assertSee('Sin sal')->assertSee('#'.$o->id)
             ->assertDontSee('1.234')->assertDontSee('3834999888');

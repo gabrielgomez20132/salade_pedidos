@@ -30,6 +30,7 @@ hr{border:0;border-top:2px dashed #000;margin:8px 0}
     <div class="it">1× Tarta de verdura</div>
     <hr>
     <div class="addr">ENVÍO A: Rivadavia 335 · Barrio Centro</div>
+    <div class="addr">Tel: 3834 000000</div>
     <hr>
     <div>Si lo ves bien, la impresora está lista.</div>
     <div class="foot">Impreso {{ now()->format('d/m/Y H:i') }}</div>
@@ -55,6 +56,7 @@ hr{border:0;border-top:2px dashed #000;margin:8px 0}
     @if ($order->delivery_type === 'envio' && $order->address)
         <hr>
         <div class="addr">ENVÍO A: {{ $order->fullAddress() }}</div>
+        @if ($order->phone)<div class="addr">Tel: {{ $order->phone }}</div>@endif
     @endif
     <hr>
     <div class="foot">Impreso {{ now()->format('d/m/Y H:i') }}</div>
