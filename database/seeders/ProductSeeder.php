@@ -5,11 +5,19 @@ namespace Database\Seeders;
 use App\Models\Product;
 use Illuminate\Database\Seeder;
 
-/** Carta de Salade Gourmet. Se puede volver a correr: actualiza por nombre. */
+/**
+ * Carta inicial de Salade Gourmet. Solo carga los productos cuando la tabla esta VACIA (base nueva).
+ * Desde que la carta se maneja desde el panel (Carta y precios), si ya hay productos no toca nada:
+ * ni precios, ni nombres, ni ingredientes.
+ */
 class ProductSeeder extends Seeder
 {
     public function run(): void
     {
+        if (Product::query()->exists()) {
+            return;
+        }
+
         $base = [['label' => 'Base', 'options' => ['Arroz', 'Fideo']]];
         $baseFa = [['label' => 'Base', 'options' => ['Fideo', 'Arroz']]];
 
@@ -59,21 +67,19 @@ class ProductSeeder extends Seeder
 
         foreach ($rows as $i => $r) {
             [$cat, $name, $aliases, $price] = $r;
-            $data = [
-                'category' => $cat,
-                'aliases' => $aliases,
-                'ingredients' => $r[4] ?? [],
-                'choices' => $r[5] ?? [],
-                'description' => $r[6] ?? null,
-                'sort' => $i,
-            ];
-            $p = Product::firstOrNew(['name' => $name]);
-            // El precio y "activo" son del comercio (panel "Carta y precios"): solo se
-            // cargan al crear el producto, nunca se pisan si el seeder se vuelve a correr.
-            if (! $p->exists) {
-                $data += ['price' => $price, 'active' => true];
-            }
-            $p->fill($data)->save();
+            Product::updateOrCreate(
+                ['name' => $name],
+                [
+                    'category' => $cat,
+                    'aliases' => $aliases,
+                    'price' => $price,
+                    'ingredients' => $r[4] ?? [],
+                    'choices' => $r[5] ?? [],
+                    'description' => $r[6] ?? null,
+                    'sort' => $i,
+                    'active' => true,
+                ]
+            );
         }
     }
 }

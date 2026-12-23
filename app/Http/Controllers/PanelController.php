@@ -531,7 +531,7 @@ class PanelController extends Controller
     public function products()
     {
         return view('panel.productos', [
-            'products' => Product::orderBy('sort')->get()->groupBy('category'),
+            'products' => Product::orderBy('sort')->orderBy('id')->get()->groupBy('category'),
         ]);
     }
 

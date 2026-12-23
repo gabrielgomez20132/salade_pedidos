@@ -48,6 +48,12 @@ Route::middleware(PanelAuth::class)->group(function () {
     Route::get('/cierres', [CashClosingController::class, 'index'])->name('closings');
     Route::get('/carta', [PanelController::class, 'products'])->name('products');
     Route::post('/carta', [PanelController::class, 'savePrices'])->name('products.save');
+    Route::get('/carta/nuevo', [\App\Http\Controllers\ProductAdminController::class, 'create'])->name('products.create');
+    Route::post('/carta/producto', [\App\Http\Controllers\ProductAdminController::class, 'store'])->name('products.store');
+    Route::get('/carta/producto/{product}', [\App\Http\Controllers\ProductAdminController::class, 'edit'])->name('products.edit');
+    Route::put('/carta/producto/{product}', [\App\Http\Controllers\ProductAdminController::class, 'update'])->name('products.update');
+    Route::delete('/carta/producto/{product}', [\App\Http\Controllers\ProductAdminController::class, 'destroy'])->name('products.destroy');
+    Route::post('/carta/producto/{product}/mover', [\App\Http\Controllers\ProductAdminController::class, 'move'])->name('products.move');
     Route::get('/pedidos/{order}/comprobante', [PanelController::class, 'receipt'])->name('orders.receipt');
     Route::post('/items/{item}/toggle', [PanelController::class, 'toggleItem'])->name('items.toggle');
     Route::delete('/items/{item}', [PanelController::class, 'deleteItem'])->name('items.delete');
