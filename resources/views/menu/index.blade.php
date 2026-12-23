@@ -266,6 +266,7 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:26px 16px 10px;
                             @foreach ($times as $t) <option value="{{ $t }}" @selected(old('scheduled_time') === $t)>{{ $t }} hs</option> @endforeach
                         </select></div>
                 </div>
+                <div class="alert" id="timeNote" role="status" hidden></div>
                 <div class="alert" id="cWarn" hidden></div>
             </div>
 
@@ -284,7 +285,7 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:26px 16px 10px;
 
 <script>
 const DATA = {{ \Illuminate\Support\Js::from($categories) }};
-const LEAD = {{ (int) config('salade.lead_minutes') }};
+const LEAD = {{ \App\Models\Setting::leadMinutes() }};
 const SERVER_ERRORS = {{ $errors->any() ? 'true' : 'false' }};
 const TARTA_DAYS = [2, 4]; // martes y jueves
 // Fecha y hora del SERVIDOR (no la del celular del cliente)
@@ -550,21 +551,28 @@ function toggleAddr() {
   else { $('zoneBox').hidden = !envio; $('delivery_zone_id').required = envio; }
   $('envioHint').hidden = !envio; $('retiroHint').hidden = envio;
 }
+const ALL_TIMES = [...$('scheduled_time').options].map(o => o.value);
+/** Arma la lista de horarios segun la hora actual. Devuelve false si por hoy ya no queda ninguno. */
+function refreshTimes(isToday) {
+  const sel = $('scheduled_time'), limit = serverMinutes() + LEAD, before = sel.value;
+  const ok = ALL_TIMES.filter(t => { const [h, m] = t.split(':').map(Number); return !isToday || h * 60 + m >= limit; });
+  // los que no llegan se ven en gris y no se pueden elegir; queda marcado el primero disponible
+  const key = ok.join();
+  if (sel.dataset.ok !== key) {
+    sel.dataset.ok = key;
+    sel.innerHTML = (ok.length ? '' : '<option value="">Sin horarios por hoy</option>')
+      + ALL_TIMES.map(t => ok.includes(t) ? `<option value="${t}">${t} hs</option>` : `<option value="${t}" disabled>${t} hs · no disponible</option>`).join('');
+    sel.value = ok.includes(before) ? before : (ok[0] || '');
+  }
+  return ok.length > 0;
+}
 function validate() {
   const msgs = [], d = dateEl.value ? localDate(dateEl.value) : null;
   if (d && [0, 6].includes(d.getDay())) msgs.push('Atendemos de lunes a viernes: elegí otro día.');
   if (d && cart.some(l => products[l.pid].tarta) && !TARTA_DAYS.includes(d.getDay())) msgs.push('Las tartas se hacen solo martes y jueves: cambiá el día o quitalas del pedido.');
-  // Horarios del mismo día: deshabilitar los que ya pasaron o no llegan con la anticipación mínima
-  const sel = $('scheduled_time'), isToday = d && iso(d) === SERVER.date;
-  const limit = serverMinutes() + LEAD;
-  let firstOk = null;
-  [...sel.options].forEach(o => {
-    const [h, m] = o.value.split(':').map(Number);
-    o.disabled = isToday && h * 60 + m < limit;
-    if (!o.disabled && !firstOk) firstOk = o;
-  });
-  if (sel.selectedOptions[0] && sel.selectedOptions[0].disabled && firstOk) sel.value = firstOk.value;
-  if (isToday && !firstOk) msgs.push('Por hoy ya no tomamos pedidos: elegí otro día.');
+  // Horarios del mismo día: se bloquean los que no llegan con la anticipación mínima
+  const isToday = d && iso(d) === SERVER.date;
+  if (!refreshTimes(isToday)) msgs.push('Por hoy ya no tomamos pedidos: elegí otro día.');
   applyTartas();
   const w = $('cWarn'); w.hidden = !msgs.length; w.innerHTML = msgs.map(esc).join('<br>');
   $('submitBtn').disabled = !cart.length || msgs.length > 0;
@@ -572,6 +580,20 @@ function validate() {
   $('submitBtn').textContent = cart.length ? 'Confirmar pedido · ' + money(grand()) : 'Confirmar pedido';
 }
 form.addEventListener('change', () => { toggleAddr(); validate(); });
+// La hora corre aunque el cliente no toque nada: se revisa la lista cada 20 segundos y al volver a la pagina.
+// Si el horario que habia elegido dejo de estar disponible, se le avisa que cambio.
+function tickTimes() {
+  const sel = $('scheduled_time'), before = sel.value;
+  validate();
+  if (before && sel.value !== before) {
+    $('timeNote').textContent = sel.value ? `Las ${before} ya no están disponibles: pasamos tu pedido a las ${sel.value} hs. Podés cambiarlo.` : '';
+    $('timeNote').hidden = !sel.value;
+  }
+}
+setInterval(tickTimes, 20000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) tickTimes(); });
+$('scheduled_time').addEventListener('change', () => { $('timeNote').hidden = true; });
+dateEl.addEventListener('change', () => { $('timeNote').hidden = true; });
 form.addEventListener('submit', () => { $('cartField').value = JSON.stringify(cart); });
 // El carrito queda siempre DEBAJO de la barra de categorias: la sigue al bajar y se detiene cuando la barra queda fija arriba
 const tabsBar = document.querySelector('nav.cats');

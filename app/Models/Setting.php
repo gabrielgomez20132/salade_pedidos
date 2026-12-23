@@ -55,6 +55,12 @@ class Setting extends Model
         return (string) static::get('titular', config('salade.titular'));
     }
 
+    /** Minutos minimos entre el pedido y el horario elegido: el cargado en el panel o, si no hay, el de config/salade.php. */
+    public static function leadMinutes(): int
+    {
+        return max(0, (int) static::get('lead_minutes', (string) config('salade.lead_minutes')));
+    }
+
     /** config/salade.php con los datos que se editan desde el panel ya aplicados. */
     public static function shopConfig(): array
     {

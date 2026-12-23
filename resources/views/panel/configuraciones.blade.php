@@ -70,6 +70,16 @@
         </div>
         @error('titular')<div class="err">{{ $message }}</div>@enderror
 
+        <div style="border-top:1.5px dashed var(--line);margin:26px 0 16px"></div>
+        <h3 style="font-size:15px;color:var(--gd);margin:0 0 4px">⏱ Horarios de los pedidos</h3>
+        <label for="lead_minutes" style="margin-top:10px">Anticipación mínima (minutos)</label>
+        <p class="meta">Lo que necesita la cocina para preparar un pedido. En la carta se bloquean los horarios de hoy que estén más cerca que esto. Ej.: con 20, para las 13:00 se puede pedir hasta las 12:40.</p>
+        <div class="frow">
+            <input type="number" inputmode="numeric" id="lead_minutes" name="lead_minutes" value="{{ old('lead_minutes', $leadMinutes) }}" min="0" max="180" step="1" style="flex:0 0 120px">
+            <span>minutos</span>
+        </div>
+        @error('lead_minutes')<div class="err">{{ $message }}</div>@enderror
+
         <div style="border-top:1.5px dashed var(--line);margin:26px 0 4px"></div>
         <button class="btn" style="margin-top:14px">Guardar datos del local</button>
     </form>

@@ -562,6 +562,7 @@ class PanelController extends Controller
             'mapsUrl' => \App\Models\Setting::shopMapsUrl(),
             'alias' => \App\Models\Setting::shopAlias(),
             'titular' => \App\Models\Setting::shopTitular(),
+            'leadMinutes' => \App\Models\Setting::leadMinutes(),
             'allZones' => \App\Models\DeliveryZone::orderBy('sort')->orderBy('id')->get(),
             'mapCfg' => \App\Models\Setting::deliveryMap() + ['wanted' => \App\Models\Setting::get('map_enabled', '0') === '1'],
             'products' => Product::where('category', '!=', 'plan')->orderBy('sort')->get()->groupBy('category'),
@@ -575,7 +576,11 @@ class PanelController extends Controller
             'maps_url' => ['nullable', 'string', 'max:300', 'url:https'],
             'alias' => ['nullable', 'string', 'max:60', 'regex:/^[A-Za-z0-9._\\-]+$/'],
             'titular' => ['nullable', 'string', 'max:100'],
+            'lead_minutes' => ['nullable', 'integer', 'min:0', 'max:180'],
         ], [
+            'lead_minutes.integer' => 'Los minutos de anticipación tienen que ser un número entero (ej: 20).',
+            'lead_minutes.min' => 'Los minutos de anticipación no pueden ser negativos.',
+            'lead_minutes.max' => 'La anticipación puede ser de hasta 180 minutos (3 horas).',
             'alias.regex' => 'El alias solo puede tener letras, números, puntos y guiones, sin espacios.',
             'alias.max' => 'El alias es demasiado largo.',
             'whatsapp.max' => 'El número es demasiado largo.',
@@ -608,6 +613,10 @@ class PanelController extends Controller
         if ($request->has('titular')) {
             $t = trim((string) $request->input('titular'));
             \App\Models\Setting::put('titular', $t === '' ? null : $t);
+        }
+        if ($request->has('lead_minutes')) {
+            $l = trim((string) $request->input('lead_minutes'));
+            \App\Models\Setting::put('lead_minutes', $l === '' ? null : (string) (int) $l);   // vacio = el de config/salade.php
         }
 
         return back()->with('ok', 'Datos del local guardados.');

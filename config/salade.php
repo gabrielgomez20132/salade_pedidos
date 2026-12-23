@@ -22,8 +22,10 @@ return [
     'maps_url' => env('SALADE_MAPS_URL', 'https://maps.app.goo.gl/TaZvEYTFaJjMqwRr9'),
 
     // Atención: lunes a viernes, dos turnos (paso de 30 minutos)
-    // Anticipación mínima (minutos) para pedidos del mismo día (0 = solo se bloquea lo que ya pasó)
-    'lead_minutes' => 0,
+    // Valor inicial: se cambia desde el panel (Configuraciones → Horarios de los pedidos).
+    // Anticipación mínima (minutos) para pedidos del mismo día (0 = solo se bloquea lo que ya pasó).
+    // Con 20 (lo que tarda la cocina): hasta las 12:10 se puede pedir para las 12:30; a las 12:30 el primer horario es 13:00.
+    'lead_minutes' => (int) env('SALADE_LEAD_MINUTES', 20),
 
     'windows' => [['11:00', '14:30'], ['19:00', '22:00']],
 ];

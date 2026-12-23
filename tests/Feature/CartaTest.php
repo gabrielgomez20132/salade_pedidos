@@ -251,7 +251,66 @@ class CartaTest extends TestCase
         $this->post('/pedido', $this->payload($cart, ['delivery_date' => $hoy, 'scheduled_time' => '11:30']))
             ->assertSessionHasErrors('scheduled_time');   // ya pasó
         $this->post('/pedido', $this->payload($cart, ['delivery_date' => $hoy, 'scheduled_time' => '12:30']))
+            ->assertSessionHasErrors('scheduled_time');   // faltan 10 minutos: no llega
+        $this->post('/pedido', $this->payload($cart, ['delivery_date' => $hoy, 'scheduled_time' => '13:00']))
             ->assertSessionHasNoErrors();
+
+        Carbon::setTestNow();
+    }
+
+    public function test_a_las_12_30_no_se_puede_pedir_para_las_12_30_sino_desde_las_13(): void
+    {
+        $this->assertSame(20, config('salade.lead_minutes'));   // lo que tarda la cocina
+        $cart = [['pid' => $this->id('Ensalada Ibérica'), 'qty' => 1]];
+        $mie = Carbon::parse('next wednesday')->toDateString();
+        $pedir = function (string $ahora, string $para, ?string $dia = null) use ($cart, $mie) {
+            Carbon::setTestNow(Carbon::parse($mie.' '.$ahora));
+            $this->flushSession();
+
+            return $this->post('/pedido', $this->payload($cart, ['delivery_date' => $dia ?? $mie, 'scheduled_time' => $para]));
+        };
+
+        $pedir('12:30:40', '12:30')->assertSessionHasErrors('scheduled_time');
+        $pedir('12:30:40', '13:00')->assertSessionHasNoErrors();
+        $pedir('12:10:50', '12:30')->assertSessionHasNoErrors();      // justo a tiempo
+        $pedir('12:15:00', '12:30')->assertSessionHasErrors('scheduled_time');
+        $pedir('14:25:00', '14:30')->assertSessionHasErrors('scheduled_time');
+        $pedir('14:25:00', '19:00')->assertSessionHasNoErrors();      // queda el turno noche
+        $pedir('12:30:40', '12:30', Carbon::parse($mie)->addDay()->toDateString())->assertSessionHasNoErrors();   // otro dia: libre
+
+        Carbon::setTestNow();
+    }
+
+    public function test_anticipacion_minima_se_cambia_desde_configuraciones(): void
+    {
+        $cart = [['pid' => $this->id('Ensalada Ibérica'), 'qty' => 1]];
+        $mie = Carbon::parse('next wednesday')->toDateString();
+        $guardar = fn (string $v) => $this->withSession(['panel_ok' => true])->post(route('settings.save'), ['lead_minutes' => $v]);
+        $pedir = fn () => $this->post('/pedido', $this->payload($cart, ['delivery_date' => $mie, 'scheduled_time' => '13:00']));
+        Carbon::setTestNow(Carbon::parse($mie.' 12:30:00'));
+
+        // sin tocar nada son 20 minutos, y se ven en Configuraciones
+        $this->assertSame(20, \App\Models\Setting::leadMinutes());
+        $this->withSession(['panel_ok' => true])->get(route('settings'))->assertOk()->assertSee('Anticipación mínima')->assertSee('name="lead_minutes" value="20"', false);
+        $this->get('/')->assertSee('const LEAD = 20;', false);
+        $pedir()->assertSessionHasNoErrors();
+
+        // con 45 minutos, a las 12:30 ya no se puede pedir para las 13:00
+        $guardar('45')->assertSessionHasNoErrors();
+        $this->get('/')->assertSee('const LEAD = 45;', false);
+        $pedir()->assertSessionHasErrors('scheduled_time');
+
+        // valores invalidos no se guardan
+        $guardar('-5')->assertSessionHasErrors('lead_minutes');
+        $guardar('abc')->assertSessionHasErrors('lead_minutes');
+        $guardar('500')->assertSessionHasErrors('lead_minutes');
+        $this->assertSame(45, \App\Models\Setting::leadMinutes());
+
+        // 0 = sin anticipacion; vacio = vuelve a 20
+        $guardar('0')->assertSessionHasNoErrors();
+        $this->assertSame(0, \App\Models\Setting::leadMinutes());
+        $guardar('')->assertSessionHasNoErrors();
+        $this->assertSame(20, \App\Models\Setting::leadMinutes());
 
         Carbon::setTestNow();
     }

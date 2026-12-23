@@ -107,8 +107,10 @@ class MenuController extends Controller
             $this->fail('scheduled_time', 'Elegí un horario dentro de nuestra atención.');
         }
         $when = Carbon::parse($date->toDateString().' '.$data['scheduled_time']);
-        if ($when->lt(now()->addMinutes((int) config('salade.lead_minutes')))) {
-            $this->fail('scheduled_time', 'Ese horario ya pasó. Elegí uno más tarde o cambiá el día.');
+        // 2 minutos de tolerancia: quien eligio un horario justo al limite no lo pierde por tardar en confirmar
+        $lead = max(0, \App\Models\Setting::leadMinutes() - 2);
+        if ($when->lt(now()->startOfMinute()->addMinutes($lead))) {
+            $this->fail('scheduled_time', 'Ese horario ya no está disponible. Elegí uno más tarde o cambiá el día.');
         }
 
         // El servidor recalcula todo: precios y opciones nunca se toman del navegador
