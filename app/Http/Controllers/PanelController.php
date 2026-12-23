@@ -62,7 +62,7 @@ class PanelController extends Controller
     // ---------- Tablero ----------
     public function index(Request $request)
     {
-        return view('panel.index', $this->boardData($request) + ['menu' => $this->newOrderMenu()]);
+        return view('panel.index', $this->boardData($request) + ['menu' => $this->newOrderMenu(), 'missingReceipts' => Order::missingReceipt()->count()]);
     }
 
     /** Productos para armar un pedido a mano (mismas reglas que la carta digital). */

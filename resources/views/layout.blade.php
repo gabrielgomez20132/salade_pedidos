@@ -110,6 +110,7 @@ h1,h2,h3{font-family:'Barlow Condensed','Inter',sans-serif}
 .alertbar .x{margin-left:auto;background:#fff;color:#1e40af;border:0;border-radius:8px;padding:8px 14px;font:600 14px inherit;font-family:inherit;cursor:pointer}
 @keyframes pop{from{transform:translateY(-12px);opacity:0}to{transform:none;opacity:1}}
 .brand{flex:none;display:block;width:46px;height:46px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.55);overflow:hidden;transition:transform .15s}.brand:hover{transform:scale(1.07)}.brand img{display:block;width:100%;height:100%;object-fit:cover}
+.cnt{display:inline-block;background:#d9534f;color:#fff;border-radius:99px;padding:0 7px;margin-left:3px;font-size:12px;line-height:18px}
 .top .btn.ghost{color:#fff}.top .btn.ghost:hover{background:rgba(255,255,255,.15)}
 .btn.sm{padding:4px 10px;font-size:13px;border-radius:8px}
 .btn.danger{background:#c53030}.btn.danger:hover{background:#9b2424}.btn.blue{background:#3182ce}

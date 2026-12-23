@@ -37,6 +37,7 @@ Route::middleware(PanelAuth::class)->group(function () {
     Route::post('/pedidos/{order}/pagado', [PanelController::class, 'markPaid'])->name('orders.paid');
     Route::post('/pedidos/{order}/items', [PanelController::class, 'addItems'])->name('orders.items');
     Route::post('/pedidos/{order}/producto', [PanelController::class, 'addProduct'])->name('orders.product');
+    Route::get('/comprobantes', [\App\Http\Controllers\PendingReceiptController::class, 'index'])->name('receipts.pending');
     Route::get('/configuraciones', [PanelController::class, 'settings'])->name('settings');
     Route::post('/configuraciones', [PanelController::class, 'saveSettings'])->name('settings.save');
     Route::post('/configuraciones/zonas', [PanelController::class, 'saveZones'])->name('settings.zones');

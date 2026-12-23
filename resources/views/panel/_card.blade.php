@@ -39,9 +39,8 @@
     @endif
     @if ($order->fee_pending)
         @php
-            $d = preg_replace('/\D+/', '', (string) $order->phone);
-            $d = preg_replace('/^(0)?(\d{2,4})15(\d{6,8})$/', '$2$3', ltrim($d, '0'));
-            $wa = strlen($d) === 10 ? 'https://wa.me/549'.$d.'?text='.rawurlencode('Hola '.$order->displayName().', te escribimos de Salade Gourmet por tu pedido #'.$order->id.'. El envío a '.$order->fullAddress().' sale $ ') : null;
+            $num = $order->whatsappNumber();
+            $wa = $num ? 'https://wa.me/'.$num.'?text='.rawurlencode('Hola '.$order->displayName().', te escribimos de Salade Gourmet por tu pedido #'.$order->id.'. El envío a '.$order->fullAddress().' sale $ ') : null;
         @endphp
         <div class="meta" style="color:#8a5a00">🛵 <strong>Falta acordar el costo del envío</strong> (fuera de zona): cargalo en «Editar» y se suma al total.@if ($wa) · <a href="{{ $wa }}" target="_blank" rel="noopener">💬 Escribirle por WhatsApp</a>@endif</div>
     @endif

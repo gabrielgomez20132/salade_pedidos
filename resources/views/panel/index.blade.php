@@ -10,6 +10,7 @@
         <a class="btn ghost sm" href="{{ route('sales') }}" style="text-decoration:none;margin-left:8px">Ventas</a>
         <a class="btn ghost sm" href="{{ route('products') }}" style="text-decoration:none;margin-left:4px">Carta y precios</a>
         <a class="btn ghost sm" href="{{ route('settings') }}" style="text-decoration:none;margin-left:4px">Configuraciones</a>
+        <a class="btn ghost sm" href="{{ route('receipts.pending') }}" style="text-decoration:none;margin-left:4px" title="Pedidos sin comprobante">Comprobantes @if ($missingReceipts)<b class="cnt">{{ $missingReceipts }}</b>@endif</a>
         <span id="clock" style="margin:0 8px"></span>
         <form method="post" action="{{ route('logout') }}" style="display:inline">@csrf
             <button class="btn ghost sm">Salir</button>

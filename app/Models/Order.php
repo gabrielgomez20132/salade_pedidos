@@ -47,6 +47,32 @@ class Order extends Model
         return $this->hasMany(OrderItem::class)->orderBy('id');
     }
 
+    /** Pedidos de la carta que deben el comprobante (ni pagados, ni con comprobante, ni pagan en el local). */
+    public function scopeMissingReceipt($q)
+    {
+        return $q->where('source', 'web')->where('status', '!=', 'cancelado')
+            ->whereNull('receipt_path')->where('paid', false)
+            ->where(fn ($w) => $w->where('pay_at_shop', false)->orWhereNull('pay_at_shop'));
+    }
+
+    /** Telefono del cliente listo para wa.me (549 + codigo de area + numero), o null si no se puede armar. */
+    public function whatsappNumber(): ?string
+    {
+        $d = ltrim(preg_replace('/\D+/', '', (string) $this->phone), '0');
+        if (strlen($d) > 10 && str_starts_with($d, '54')) {
+            $d = ltrim(substr($d, 2), '0');
+            if (strlen($d) > 10 && str_starts_with($d, '9')) {
+                $d = substr($d, 1);
+            }
+        }
+        // "383 15 4123456": el 15 sobra solo si el numero quedo con 12 digitos
+        if (strlen($d) === 12) {
+            $d = preg_replace('/^(\d{3}|\d{4}|\d{2})15(\d{6,8})$/', '$1$2', $d);
+        }
+
+        return strlen($d) === 10 ? '549'.$d : null;
+    }
+
     /** Datos que todavía faltan cargar. */
     public function missingFields(): array
     {
