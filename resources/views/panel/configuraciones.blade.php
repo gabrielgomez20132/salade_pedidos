@@ -138,7 +138,7 @@
         <p class="meta" style="margin-bottom:0">Para cambiar la dirección: <em>SALADE_KITCHEN_PATH</em> en el .env del servidor.</p>
         <div style="border-top:1.5px dashed var(--line);margin:16px 0 10px"></div>
         <h3 style="font-size:15px;color:var(--gd);margin:0 0 4px">🖨 Ticket de cocina automático</h3>
-        <p class="meta" style="margin-top:0">Cuando un pedido pasa a <strong>En cocina</strong>, se imprime solo su ticket en la impresora de la cocina. Sin precios ni datos del cliente.</p>
+        <p class="meta" style="margin-top:0">Cuando un pedido pasa a <strong>En cocina</strong>, se imprime solo su ticket en la impresora de la cocina. Sin precios ni teléfono; si es envío, abajo sale la dirección y el barrio.</p>
         <ol class="meta" style="margin:0 0 0 18px;padding:0;line-height:1.6">
             <li>En la computadora que tiene la impresora (conectada por USB), instalá el <strong>driver</strong> de la impresora en Windows, dejala como <strong>predeterminada</strong> y en sus Preferencias elegí el papel de <strong>80 mm</strong> (rollo) y el corte automático al final.</li>
             <li>Abrí Chrome con el acceso directo que lleva <code>--kiosk-printing</code> al final (así imprime sin preguntar). Pasos en la guía de abajo.</li>

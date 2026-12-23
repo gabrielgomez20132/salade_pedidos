@@ -249,6 +249,28 @@ class PedidosTest extends TestCase
         $panel->get(route('sales'))->assertSee('Cierre de caja del día');
     }
 
+    public function test_ticket_de_cocina_muestra_direccion_y_barrio_solo_en_envios(): void
+    {
+        $panel = $this->withSession(['panel_ok' => true]);
+        $nuevo = fn (array $over) => \App\Models\Order::create($over + [
+            'customer_name' => 'Marta', 'delivery_type' => 'envio', 'address' => 'Rivadavia 335', 'scheduled_time' => '13:00',
+            'delivery_date' => now()->toDateString(), 'status' => 'preparando', 'notes' => 'Casa de rejas',
+        ]);
+
+        // envio con barrio: abajo de todo, direccion y al lado el barrio
+        $panel->get(route('kitchen.tickets.show', $nuevo(['neighborhood' => 'Centro'])))->assertOk()
+            ->assertSeeInOrder(['NOTA: Casa de rejas', 'ENVÍO A: Rivadavia 335 · Barrio Centro', 'Impreso']);
+        // si el cliente ya escribio la palabra "Barrio", no se repite
+        $panel->get(route('kitchen.tickets.show', $nuevo(['neighborhood' => 'Barrio Norte'])))->assertOk()
+            ->assertSee('ENVÍO A: Rivadavia 335 · Barrio Norte')->assertDontSee('Barrio Barrio');
+        // sin barrio: solo la direccion
+        $panel->get(route('kitchen.tickets.show', $nuevo([])))->assertOk()
+            ->assertSee('ENVÍO A: Rivadavia 335')->assertDontSee('· Barrio');
+        // retiro: no sale
+        $panel->get(route('kitchen.tickets.show', $nuevo(['delivery_type' => 'retiro', 'address' => null])))->assertOk()
+            ->assertDontSee('ENVÍO A:');
+    }
+
     public function test_ticket_de_cocina_se_imprime_una_vez_y_vuelve_a_imprimirse_al_reentrar(): void
     {
         $o = \App\Models\Order::create([

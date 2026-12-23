@@ -16,6 +16,7 @@ hr{border:0;border-top:2px dashed #000;margin:8px 0}
 .it{margin:7px 0;font-size:18px}
 .it small{display:block;font-size:15px;font-weight:700;padding-left:22px}
 .done{text-decoration:line-through}
+.addr{font-size:16px;overflow-wrap:anywhere}
 .foot{font-size:12px;font-weight:400;margin-top:6px}
 @media screen{body{margin:12px auto;border:1px dashed #999;padding:6px 6px 14mm}}
 </style>
@@ -27,6 +28,8 @@ hr{border:0;border-top:2px dashed #000;margin:8px 0}
     <hr>
     <div class="it">2× Ensalada Queen<small>sin huevo</small></div>
     <div class="it">1× Tarta de verdura</div>
+    <hr>
+    <div class="addr">ENVÍO A: Rivadavia 335 · Barrio Centro</div>
     <hr>
     <div>Si lo ves bien, la impresora está lista.</div>
     <div class="foot">Impreso {{ now()->format('d/m/Y H:i') }}</div>
@@ -48,6 +51,10 @@ hr{border:0;border-top:2px dashed #000;margin:8px 0}
     @if ($order->notes)
         <hr>
         <div>NOTA: {{ $order->notes }}</div>
+    @endif
+    @if ($order->delivery_type === 'envio' && $order->address)
+        <hr>
+        <div class="addr">ENVÍO A: {{ $order->fullAddress() }}</div>
     @endif
     <hr>
     <div class="foot">Impreso {{ now()->format('d/m/Y H:i') }}</div>

@@ -121,7 +121,13 @@ class Order extends Model
     /** "Calle 123 · Barrio Norte" para mostrar la direccion completa. */
     public function fullAddress(): string
     {
-        return trim($this->address.($this->neighborhood ? ' · Barrio '.$this->neighborhood : ''), ' ·');
+        // si el cliente ya escribio "Barrio Norte" no se repite la palabra
+        $barrio = trim((string) $this->neighborhood);
+        if ($barrio !== '' && ! preg_match('/^(barrio|b[°º])/iu', $barrio)) {
+            $barrio = 'Barrio '.$barrio;
+        }
+
+        return trim($this->address.($barrio !== '' ? ' · '.$barrio : ''), ' ·');
     }
 
     public function displayName(): string
