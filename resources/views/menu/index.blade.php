@@ -159,7 +159,7 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:26px 16px 10px;
     <ul class="facts">
         <li>Lunes a viernes · 11 a 14:30 y 19 a 22 hs</li>
         <li>Retiro: {{ $shop['address'] }}</li>
-        <li>Te lo llevamos · zona centro</li>
+        <li>Te lo llevamos a domicilio</li>
     </ul>
 </header>
 
@@ -232,7 +232,7 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:26px 16px 10px;
                 <h4>¿Cómo lo recibís?</h4>
                 <div class="seg">
                     <label><input type="radio" name="delivery_type" value="retiro" @checked(old('delivery_type', 'retiro') === 'retiro')><span>Retiro<small>por el local</small></span></label>
-                    <label><input type="radio" name="delivery_type" value="envio" @checked(old('delivery_type') === 'envio')><span>Envío<small>zona centro</small></span></label>
+                    <label><input type="radio" name="delivery_type" value="envio" @checked(old('delivery_type') === 'envio')><span>Envío<small>a domicilio</small></span></label>
                 </div>
                 <p class="hint" style="margin-top:8px" id="retiroHint">Retirás en {{ $shop['address'] }}.</p>
                 <p class="hint" style="margin-top:8px" id="envioHint" hidden>@if ($map) Escribí tu dirección y barrio, y tocá «Ubicar en el mapa»: marcamos el lugar y ves el costo del envío. Podés mover el pin si hace falta. @else El costo del envío depende de la distancia: elegí tu zona más abajo y se suma al total. @endif</p>
