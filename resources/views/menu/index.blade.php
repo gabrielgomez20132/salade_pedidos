@@ -274,7 +274,7 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:26px 16px 10px;
                 <div class="field"><label for="customer_name">Nombre y/o apellido de quien está a cargo del pedido</label><input type="text" id="customer_name" name="customer_name" value="{{ old('customer_name') }}" required maxlength="120" autocomplete="name"></div>
                 <div class="field"><label for="phone">Tu WhatsApp</label><input type="tel" inputmode="tel" id="phone" name="phone" value="{{ old('phone') }}" required maxlength="40" placeholder="Ej: 383 4 123456" autocomplete="tel"></div>
                 <div class="field"><label for="notes">Aclaraciones para todo el pedido (opcional)</label><textarea id="notes" name="notes" rows="2" maxlength="500">{{ old('notes') }}</textarea></div>
-                <p class="hint">Después te llevamos a WhatsApp para enviarnos el resumen. Pago por transferencia al alias <strong>{{ $shop['alias'] }}</strong>.</p>
+                <p class="hint">Podés pagar por transferencia al alias <strong>{{ $shop['alias'] }}</strong> o pagar en el local. Lo elegís en el paso siguiente.</p>
             </div>
             <input type="hidden" name="cart" id="cartField">
         </div>
