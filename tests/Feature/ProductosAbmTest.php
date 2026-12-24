@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
 use Database\Seeders\ProductSeeder;
+use Database\Seeders\SandwichSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -215,5 +216,59 @@ class ProductosAbmTest extends TestCase
         $this->seed(ProductSeeder::class);
         $this->assertGreaterThan(20, Product::count());
         $this->assertNotNull(Product::where('name', 'Ensalada Ibérica')->first());
+    }
+
+    public function test_packs_de_sandwichs_en_la_carta_y_en_un_pedido(): void
+    {
+        $this->seed(SandwichSeeder::class);
+        $packs = Product::where('category', 'sandwich')->orderBy('sort')->get();
+        $this->assertSame(['Pack Mixto', 'Pack Pollo', 'Pack Atún'], $packs->pluck('name')->all());
+        $this->assertSame([6500], $packs->pluck('price')->unique()->values()->all());
+
+        $r = $this->get('/')->assertOk();
+        $cat = collect($r->viewData('categories'))->firstWhere('key', 'sandwich');
+        $this->assertSame('Sandwichs', $cat['label']);
+        $this->assertCount(3, $cat['products']);
+        $this->assertTrue(collect($cat['products'])->every(fn ($p) => str_contains($p['desc'], 'pan negro')));
+
+        // el cliente saca huevo (de los dos) y palta (solo la lleva el de atun)
+        $mixto = $packs[0];
+        $this->post(route('menu.store'), [
+            'customer_name' => 'Ana', 'phone' => '3834000000', 'delivery_type' => 'retiro',
+            'delivery_date' => today()->next('Wednesday')->toDateString(), 'scheduled_time' => '12:00',
+            'cart' => json_encode([['pid' => $mixto->id, 'qty' => 2, 'choices' => [], 'removed' => ['Huevo', 'Palta (atún)'], 'note' => '']]),
+        ])->assertSessionHasNoErrors();
+        $item = OrderItem::latest('id')->firstOrFail();
+        $this->assertSame(['Pack Mixto', 2, 6500, 'sin huevo · sin palta (atún)'], [$item->name, (int) $item->quantity, (int) $item->unit_price, $item->notes]);
+
+        // Carta y precios y Ventas la muestran con su nombre
+        $item->order->update(['status' => 'entregado', 'delivery_date' => today()]);
+        $this->logged()->get(route('products'))->assertOk()->assertSee('Sandwichs')->assertSee('Pack Atún');
+        $ventas = $this->logged()->get(route('sales'))->assertOk();
+        $ventas->assertSee('Sandwichs');
+    }
+
+    public function test_el_seeder_de_sandwichs_no_pisa_cambios_del_panel(): void
+    {
+        $this->seed(SandwichSeeder::class);
+        $p = Product::where('name', 'Pack Pollo')->firstOrFail();
+        $p->update(['price' => 9999, 'active' => false]);
+
+        $this->seed(SandwichSeeder::class);
+
+        $this->assertSame(3, Product::where('category', 'sandwich')->count());
+        $this->assertSame(9999, $p->fresh()->price);
+        $this->assertFalse($p->fresh()->active);
+    }
+
+    public function test_los_packs_se_reconocen_en_un_mensaje_pegado(): void
+    {
+        $this->seed(SandwichSeeder::class);
+        $m = new \App\Services\ProductMatcher(Product::all());
+        $leer = fn (string $t) => collect($m->scan($t)['hits'])->mapWithKeys(fn ($h) => [$h['product']->name => $h['qty']])->all();
+
+        $this->assertEquals(['Pack Mixto' => 2, 'Pack Atún' => 1], $leer('hola quiero 2 packs mixtos y 1 pack de atún'));
+        $this->assertEquals(['Pack Pollo' => 1, 'Wrap Pollo' => 1], $leer('un pack pollo y un wrap de pollo'));
+        $this->assertSame([], $leer('2 sandwich de pollo'));   // ambiguo: se carga a mano
     }
 }

@@ -7,7 +7,7 @@
     $v = $d ? $d->only(['orders_count','units','total','paid_total','pending_total','retiro_count','retiro_total','envio_count','envio_total','delivery_fee_total','web_count','manual_count','cancelled_count','open_count','open_total']) : collect($live)->only(['orders_count','units','total','paid_total','pending_total','retiro_count','retiro_total','envio_count','envio_total','delivery_fee_total','web_count','manual_count','cancelled_count','open_count','open_total'])->all();
     $lines = $d ? $d->items->map(fn ($i) => ['name' => $i->name, 'category' => $i->category, 'quantity' => $i->quantity, 'total' => $i->total])->all() : $live['lines'];
     $orders = $d ? ($d->detail ?? []) : $live['detail'];
-    $catLabels = ['ensalada' => 'Ensalada', 'caliente' => 'Caliente', 'wrap' => 'Wrap', 'tarta' => 'Tarta', 'postre' => 'Postre', 'bebida' => 'Bebida'];
+    $catLabels = ['ensalada' => 'Ensalada', 'caliente' => 'Caliente', 'wrap' => 'Wrap', 'sandwich' => 'Sandwich', 'tarta' => 'Tarta', 'postre' => 'Postre', 'bebida' => 'Bebida'];
 @endphp
 @include('cierre._css')
 

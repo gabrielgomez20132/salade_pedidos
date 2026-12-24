@@ -875,7 +875,7 @@ class PanelController extends Controller
 
         // --- categorías (ensaladas, tartas, bebidas…)
         $cats = Product::pluck('category', 'id');
-        $catLabels = ['ensalada' => 'Ensaladas', 'caliente' => 'Platos calientes', 'wrap' => 'Wraps', 'tarta' => 'Tartas', 'postre' => 'Postres', 'bebida' => 'Bebidas', 'plan' => 'Planes'];
+        $catLabels = ['ensalada' => 'Ensaladas', 'caliente' => 'Platos calientes', 'wrap' => 'Wraps', 'sandwich' => 'Sandwichs', 'tarta' => 'Tartas', 'postre' => 'Postres', 'bebida' => 'Bebidas', 'plan' => 'Planes'];
         $categories = [];
         foreach ($sold->flatMap->items as $i) {
             $c = $i->product_id ? ($cats[$i->product_id] ?? 'otros') : 'otros';

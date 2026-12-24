@@ -314,6 +314,7 @@ const NOTES = {
   ensalada: 'Podés cambiar la base y quitar ingredientes al elegir.',
   caliente: 'Podés cambiar la base y quitar ingredientes al elegir.',
   wrap: 'Todos vienen acompañados de mayonesa.',
+  sandwich: 'Cada pack trae 2 sandwichs. Lo que quites se saca de los dos; si es de uno solo, escribilo en la aclaración.',
   tarta: 'Se hacen solo martes y jueves. Van con ensalada de base de repollo morado, tomate, zanahoria y lechuga.',
 };
 $('menu').innerHTML = DATA.map(c => `
@@ -323,7 +324,7 @@ $('menu').innerHTML = DATA.map(c => `
     <div class="grid">
     ${c.products.map(p => {
       const ing = p.tarta ? '' : (p.ingredients.length
-        ? p.ingredients.join(', ') + (p.choices.length ? ' · ' + p.choices.map(g => g.options.join(' o ')).join(' · ') : '')
+        ? (c.key === 'sandwich' && p.desc ? p.desc + ': ' : '') + p.ingredients.join(', ') + (p.choices.length ? ' · ' + p.choices.map(g => g.options.join(' o ')).join(' · ') : '')
         : (p.desc || ''));
       return `
       <button type="button" class="card" data-add="${p.id}" ${p.tarta ? 'data-tarta="1"' : ''} aria-label="Elegir ${esc(p.name)}, ${money(p.price)}">
@@ -357,7 +358,7 @@ document.addEventListener('click', e => {
   if (b.classList.contains('off')) { toast('Las tartas se hacen solo martes y jueves'); return; }
   const p = products[b.dataset.add]; current = p; qty = 1;
   $('pName').textContent = p.name;
-  $('pDesc').textContent = (p.tarta ? 'Viene con ensalada de base. Solo martes y jueves. ' : (p.desc ? p.desc + ' ' : '')) + money(p.price);
+  $('pDesc').textContent = (p.tarta ? 'Viene con ensalada de base. Solo martes y jueves. ' : (p.desc ? p.desc.replace(/\.?\s*$/, '. ') : '')) + money(p.price);
   $('pNote').value = '';
   const im = $('pImg'); im.hidden = !p.image; im.src = p.image || ''; im.alt = p.image ? 'Foto de ' + p.name : '';
   $('pChoices').innerHTML = p.choices.map((g, gi) => `
