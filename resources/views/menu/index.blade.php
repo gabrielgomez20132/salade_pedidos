@@ -44,7 +44,8 @@ h2.cat{margin:30px 0 4px;font:700 28px/1.1 'Barlow Condensed',sans-serif;letter-
 .card .body{flex:1;min-width:0}
 .thumb{flex:none;width:88px;height:88px;border-radius:12px;overflow:hidden;background:var(--leaf);align-self:center}
 .thumb img{display:block;width:100%;height:100%;object-fit:cover}
-.hero-img{display:block;width:min(100%,42vh);aspect-ratio:1;object-fit:cover;border-radius:14px;margin:0 auto 14px;background:var(--leaf)}
+.hero-img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:14px;margin:0 0 14px;background:var(--leaf)}
+.hero-img.full{width:min(100%,42vh);aspect-ratio:1;margin:0 auto 14px}
 .card .name{display:block;font-weight:700;font-size:18px;line-height:1.2}
 .card .ing{display:block;margin:5px 0 0;font-size:13px;color:var(--mut)}
 .card .side{display:flex;flex-direction:column;justify-content:space-between;align-items:flex-end;gap:8px;flex:none}
@@ -297,7 +298,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>'
 const $ = id => document.getElementById(id);
 
 const products = {};
-DATA.forEach(c => c.products.forEach(p => products[p.id] = p));
+DATA.forEach(c => c.products.forEach(p => { p.cat = c.key; products[p.id] = p; }));
 
 let cart = [];
 try { cart = JSON.parse(localStorage.getItem('salade_cart') || '[]').filter(l => products[l.pid]); } catch (e) {}
@@ -361,6 +362,7 @@ document.addEventListener('click', e => {
   $('pDesc').textContent = (p.tarta ? 'Viene con ensalada de base. Solo martes y jueves. ' : (p.desc ? p.desc.replace(/\.?\s*$/, '. ') : '')) + money(p.price);
   $('pNote').value = '';
   const im = $('pImg'); im.hidden = !p.image; im.src = p.image || ''; im.alt = p.image ? 'Foto de ' + p.name : '';
+  im.classList.toggle('full', p.cat === 'sandwich');   // los sandwiches van apilados: foto cuadrada, sin recortar
   $('pChoices').innerHTML = p.choices.map((g, gi) => `
     <div class="blk"><h4>${esc(g.label)}</h4>
       <div class="chips">${g.options.map((o, oi) => `<label class="chip"><input type="radio" name="ch${gi}" value="${esc(o)}" ${oi === 0 ? 'checked' : ''}><span>${esc(o)}</span></label>`).join('')}</div>
