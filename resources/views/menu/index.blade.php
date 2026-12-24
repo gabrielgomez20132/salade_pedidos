@@ -314,7 +314,7 @@ const NOTES = {
   ensalada: 'Podés cambiar la base y quitar ingredientes al elegir.',
   caliente: 'Podés cambiar la base y quitar ingredientes al elegir.',
   wrap: 'Todos vienen acompañados de mayonesa.',
-  sandwich: 'Cada pack trae 2 sandwichs. Lo que quites se saca de los dos; si es de uno solo, escribilo en la aclaración.',
+  sandwich: 'Cada pack trae 2 sandwiches. Lo que quites se saca de los dos; si es de uno solo, escribilo en la aclaración.',
   tarta: 'Se hacen solo martes y jueves. Van con ensalada de base de repollo morado, tomate, zanahoria y lechuga.',
 };
 $('menu').innerHTML = DATA.map(c => `

@@ -13,7 +13,7 @@ class Product extends Model
         'ensalada' => 'Ensaladas frías',
         'caliente' => 'Opciones calientes',
         'wrap' => 'Wraps',
-        'sandwich' => 'Sandwichs',
+        'sandwich' => 'Sandwiches',
         'tarta' => 'Tartas (solo martes y jueves)',
         'postre' => 'Postre',
         'bebida' => 'Bebidas',

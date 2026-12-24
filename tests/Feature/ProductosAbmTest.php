@@ -218,7 +218,7 @@ class ProductosAbmTest extends TestCase
         $this->assertNotNull(Product::where('name', 'Ensalada Ibérica')->first());
     }
 
-    public function test_packs_de_sandwichs_en_la_carta_y_en_un_pedido(): void
+    public function test_packs_de_sandwiches_en_la_carta_y_en_un_pedido(): void
     {
         $this->seed(SandwichSeeder::class);
         $packs = Product::where('category', 'sandwich')->orderBy('sort')->get();
@@ -227,7 +227,7 @@ class ProductosAbmTest extends TestCase
 
         $r = $this->get('/')->assertOk();
         $cat = collect($r->viewData('categories'))->firstWhere('key', 'sandwich');
-        $this->assertSame('Sandwichs', $cat['label']);
+        $this->assertSame('Sandwiches', $cat['label']);
         $this->assertCount(3, $cat['products']);
         $this->assertTrue(collect($cat['products'])->every(fn ($p) => str_contains($p['desc'], 'pan negro')));
 
@@ -243,12 +243,12 @@ class ProductosAbmTest extends TestCase
 
         // Carta y precios y Ventas la muestran con su nombre
         $item->order->update(['status' => 'entregado', 'delivery_date' => today()]);
-        $this->logged()->get(route('products'))->assertOk()->assertSee('Sandwichs')->assertSee('Pack Atún');
+        $this->logged()->get(route('products'))->assertOk()->assertSee('Sandwiches')->assertSee('Pack Atún');
         $ventas = $this->logged()->get(route('sales'))->assertOk();
-        $ventas->assertSee('Sandwichs');
+        $ventas->assertSee('Sandwiches');
     }
 
-    public function test_el_seeder_de_sandwichs_no_pisa_cambios_del_panel(): void
+    public function test_el_seeder_de_sandwiches_no_pisa_cambios_del_panel(): void
     {
         $this->seed(SandwichSeeder::class);
         $p = Product::where('name', 'Pack Pollo')->firstOrFail();
