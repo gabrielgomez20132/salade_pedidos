@@ -28,7 +28,7 @@
     @endforeach
     <p><button class="btn">Guardar precios</button></p>
     <p class="meta">▲▼ cambian el orden dentro de la categoría (guardá antes los precios que cambiaste). Tocá ✏️ el nombre para editar ingredientes, opciones o eliminar un producto.</p>
-    <p class="meta">Los pedidos ya cargados conservan el precio con el que se tomaron. "Jugo natural" figura sin precio en la carta: cargalo acá si querés que sume al total.</p>
+    <p class="meta">Los pedidos ya cargados conservan el precio con el que se tomaron. Un producto sin precio no se muestra en la carta.</p>
 </form>
 @foreach ($products as $list)
     @foreach ($list as $p)

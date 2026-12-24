@@ -207,7 +207,7 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:26px 16px 10px;
                 <p class="hint">Tocá los que no querés y se quitan.</p>
                 <div class="chips" id="pIng"></div>
             </div>
-            <div class="field"><label for="pNote">Aclaración (opcional)</label><input type="text" id="pNote" maxlength="80" placeholder="Ej: poco aderezo"></div>
+            <div class="field" id="pNoteBox"><label for="pNote">Aclaración (opcional)</label><input type="text" id="pNote" maxlength="80" placeholder="Ej: poco aderezo"></div>
         </div>
         <div class="sh-foot">
             <div class="stepper"><button class="step" type="button" id="qMinus" aria-label="Menos">−</button><strong id="qVal" aria-live="polite">1</strong><button class="step" type="button" id="qPlus" aria-label="Más">+</button></div>
@@ -326,7 +326,7 @@ $('menu').innerHTML = DATA.map(c => `
     ${c.products.map(p => {
       const ing = p.tarta ? '' : (p.ingredients.length
         ? (c.key === 'sandwich' && p.desc ? p.desc + ': ' : '') + p.ingredients.join(', ') + (p.choices.length ? ' · ' + p.choices.map(g => g.options.join(' o ')).join(' · ') : '')
-        : (p.desc || ''));
+        : (p.desc || p.choices.map(g => g.options.join(', ')).join(' · ')));
       return `
       <button type="button" class="card" data-add="${p.id}" ${p.tarta ? 'data-tarta="1"' : ''} aria-label="Elegir ${esc(p.name)}, ${money(p.price)}">
         ${p.image ? `<span class="thumb"><img src="${esc(p.image)}" alt="" loading="lazy"></span>` : ''}<span class="body"><span class="name">${esc(p.name.replace(/^(Ensalada|Caliente) /, ''))}</span>${p.tarta ? '<span class="offtag" hidden>No disponible este día</span>' : ''}${ing ? `<span class="ing">${esc(ing)}</span>` : ''}</span>
@@ -361,6 +361,7 @@ document.addEventListener('click', e => {
   $('pName').textContent = p.name;
   $('pDesc').textContent = (p.tarta ? 'Viene con ensalada de base. Solo martes y jueves. ' : (p.desc ? p.desc.replace(/\.?\s*$/, '. ') : '')) + money(p.price);
   $('pNote').value = '';
+  $('pNoteBox').hidden = p.cat === 'bebida' && p.choices.length > 0;   // jugos: solo se elige el sabor
   const im = $('pImg'); im.hidden = !p.image; im.src = p.image || ''; im.alt = p.image ? 'Foto de ' + p.name : '';
   im.classList.toggle('full', p.cat === 'sandwich');   // los sandwiches van apilados: foto cuadrada, sin recortar
   $('pChoices').innerHTML = p.choices.map((g, gi) => `

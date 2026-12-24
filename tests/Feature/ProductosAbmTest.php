@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
 use Database\Seeders\ProductSeeder;
+use Database\Seeders\SaboresJugoSeeder;
 use Database\Seeders\SandwichSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -270,5 +271,37 @@ class ProductosAbmTest extends TestCase
         $this->assertEquals(['Pack Mixto' => 2, 'Pack Atún' => 1], $leer('hola quiero 2 packs mixtos y 1 pack de atún'));
         $this->assertEquals(['Pack Pollo' => 1, 'Wrap Pollo' => 1], $leer('un pack pollo y un wrap de pollo'));
         $this->assertSame([], $leer('2 sandwich de pollo'));   // ambiguo: se carga a mano
+    }
+
+    public function test_jugo_natural_con_un_sabor_a_elegir(): void
+    {
+        $this->seed(SaboresJugoSeeder::class);
+        $jugo = Product::where('name', 'Jugo Natural - 500 ml')->firstOrFail();
+        $this->assertSame(3500, $jugo->price);
+        $this->assertCount(7, $jugo->choices[0]['options']);
+        $this->get('/')->assertOk()->assertSee('Jugo Natural - 500 ml');
+
+        $pedir = fn (string $sabor) => $this->post(route('menu.store'), [
+            'customer_name' => 'Ana', 'phone' => '3834000000', 'delivery_type' => 'retiro',
+            'delivery_date' => today()->next('Wednesday')->toDateString(), 'scheduled_time' => '12:00',
+            'cart' => json_encode([['pid' => $jugo->id, 'qty' => 2, 'choices' => ['Sabor' => $sabor], 'removed' => [], 'note' => '']]),
+        ]);
+        $pedir('Limón con menta y jengibre')->assertSessionHasNoErrors();
+        $item = OrderItem::latest('id')->firstOrFail();
+        $this->assertSame(['Jugo Natural - 500 ml', 3500, 'Limón con menta y jengibre'], [$item->name, (int) $item->unit_price, $item->notes]);
+        $pedir('Kiwi')->assertSessionHasErrors('cart');
+
+        // editarlo desde el panel no rompe los sabores
+        $antes = $jugo->choices;
+        $this->logged()->put(route('products.update', $jugo), $this->nuevo([
+            'category' => 'bebida', 'name' => 'Jugo Natural - 500 ml', 'price' => 4000, 'ingredients' => '',
+            'choices' => 'Sabor: '.implode(', ', $antes[0]['options']),
+        ]))->assertSessionHasNoErrors();
+        $this->assertSame($antes, $jugo->fresh()->choices);
+
+        // y volver a correr el seeder no pisa el precio nuevo
+        $this->seed(SaboresJugoSeeder::class);
+        $this->assertSame(4000, $jugo->fresh()->price);
+        $this->assertSame(1, Product::where('name', 'like', 'Jugo%')->count());
     }
 }
