@@ -44,7 +44,7 @@ h2.cat{margin:30px 0 4px;font:700 28px/1.1 'Barlow Condensed',sans-serif;letter-
 .card .body{flex:1;min-width:0}
 .thumb{flex:none;width:88px;height:88px;border-radius:12px;overflow:hidden;background:var(--leaf);align-self:center}
 .thumb img{display:block;width:100%;height:100%;object-fit:cover}
-.hero-img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:14px;margin:0 0 14px;background:var(--leaf)}
+.hero-img{display:block;width:min(100%,42vh);aspect-ratio:1;object-fit:cover;border-radius:14px;margin:0 auto 14px;background:var(--leaf)}
 .card .name{display:block;font-weight:700;font-size:18px;line-height:1.2}
 .card .ing{display:block;margin:5px 0 0;font-size:13px;color:var(--mut)}
 .card .side{display:flex;flex-direction:column;justify-content:space-between;align-items:flex-end;gap:8px;flex:none}
